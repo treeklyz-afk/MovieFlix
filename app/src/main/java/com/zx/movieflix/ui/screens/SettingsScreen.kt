@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Loop
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -65,9 +67,12 @@ import com.zx.movieflix.ui.theme.AppColors
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    adultTermsAccepted: Boolean,
     isCheckingUpdate: Boolean,
     onUpdateSetting: ((AppSettings) -> AppSettings) -> Unit,
     onCheckUpdates: () -> Unit,
+    onLockAdult: () -> Unit,
+    onOpenAbout: () -> Unit,
     onClearCache: () -> Unit,
     onResetDefaults: () -> Unit
 ) {
@@ -325,6 +330,25 @@ fun SettingsScreen(
                 actionLabel = "RESET",
                 tint = AppColors.GoldSoft,
                 onClick = onResetDefaults
+            )
+            if (adultTermsAccepted) {
+                SettingDivider()
+                SettingActionRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "Lock 18+ Section",
+                    subtitle = "Require Terms & Conditions agreement again",
+                    actionLabel = "LOCK",
+                    tint = Color(0xFFFCA5A5),
+                    onClick = onLockAdult
+                )
+            }
+            SettingDivider()
+            SettingActionRow(
+                icon = Icons.Rounded.Info,
+                title = "About & Copyright Claim",
+                subtitle = "App info, disclaimer, and content claim details",
+                actionLabel = "OPEN",
+                onClick = onOpenAbout
             )
         }
 

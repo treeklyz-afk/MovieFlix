@@ -64,16 +64,17 @@ fun SearchScreen(
 ) {
     var query by remember { mutableStateOf("") }
 
-    val popularTags = remember(state.folders, state.recentSearches) {
-        (state.recentSearches + state.folders.map { it.name } + state.videos.take(4).map { it.displayTitle.take(18) })
+    val popularTags = remember(state.folders, state.videos, state.recentSearches) {
+        (state.recentSearches + state.regularFolders.map { it.name } + state.regularVideos.take(4).map { it.displayTitle.take(18) })
             .distinctBy { it.lowercase() }
             .take(8)
     }
 
     val results = remember(state.videos, query) {
+        val base = state.regularVideos
         val q = query.trim().lowercase()
-        if (q.isEmpty()) state.videos
-        else state.videos.filter {
+        if (q.isEmpty()) base
+        else base.filter {
             it.displayTitle.lowercase().contains(q) ||
                 it.name.lowercase().contains(q) ||
                 it.channelName.lowercase().contains(q) ||

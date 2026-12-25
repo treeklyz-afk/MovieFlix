@@ -39,12 +39,24 @@ data class AppUiState(
     val recentSearches: List<String> = emptyList(),
     val watchHistory: Map<String, WatchProgress> = emptyMap(),
     val settings: AppSettings = AppSettings(),
+    val adultTermsAccepted: Boolean = false,
     val updateInfo: UpdateInfo? = null,
     val selectedChannel: ChannelFolder? = null,
     val selectedVideo: VideoItem? = null,
     val message: String? = null,
 ) {
     fun findVideoByKey(key: String): VideoItem? = videos.firstOrNull { it.key == key }
+    val regularVideos: List<VideoItem> get() = videos.filter { !it.isAdult }
+    val adultVideos: List<VideoItem> get() = videos.filter { it.isAdult }
+    val regularFolders: List<ChannelFolder>
+        get() = folders.filter { f ->
+            !f.isAdult && regularVideos.any { v -> v.folder.equals(f.path, true) || v.folder.startsWith("${f.path}/", true) }
+                || (!f.isAdult && videos.none { v -> v.folder.equals(f.path, true) || v.folder.startsWith("${f.path}/", true) })
+        }
+    val adultFolders: List<ChannelFolder>
+        get() = folders.filter { f ->
+            f.isAdult || adultVideos.any { v -> v.folder.equals(f.path, true) || v.folder.startsWith("${f.path}/", true) }
+        }
 }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -67,6 +79,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             recentSearches = store.getRecentSearches(),
             watchHistory = store.getWatchHistory(),
             settings = store.getSettings(),
+            adultTermsAccepted = store.isAdultTermsAccepted(),
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
@@ -101,7 +114,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         mergedMap[v.folder] = ChannelFolder(
                             path = v.folder,
                             name = v.folder.substringAfterLast("/"),
-                            parent = v.folder.substringBeforeLast("/", "")
+                            parent = v.folder.substringBeforeLast("/", ""),
+                            isAdult = v.isAdult,
+                            thumbnailUrl = v.thumbnailUrl
                         )
                     }
                 }
@@ -128,6 +143,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    fun acceptAdultTerms() {
+        store.setAdultTermsAccepted(true)
+        _uiState.update { it.copy(adultTermsAccepted = true) }
+    }
+
+    fun lockAdultSection() {
+        store.setAdultTermsAccepted(false)
+        _uiState.update { it.copy(adultTermsAccepted = false, message = "18+ section locked") }
     }
 
     fun updateSetting(transform: (AppSettings) -> AppSettings) {
@@ -282,21 +307,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun videosInChannel(channel: ChannelFolder): List<VideoItem> =
         _uiState.value.videos.filter {
-            it.folder.equals(channel.path, ignoreCase = true) ||
-                it.folder.startsWith("${channel.path}/", ignoreCase = true)
+            (it.folder.equals(channel.path, ignoreCase = true) ||
+                it.folder.startsWith("${channel.path}/", ignoreCase = true)) &&
+                it.isAdult == channel.isAdult
         }.sortedSerially()
 
     fun relatedVideos(video: VideoItem): List<VideoItem> {
-        val sameFolder = _uiState.value.videos
+        val scoped = _uiState.value.videos.filter { it.isAdult == video.isAdult }
+        val sameFolder = scoped
             .filter { it.folder == video.folder && it.key != video.key }
             .sortedSerially()
         if (sameFolder.isNotEmpty()) return sameFolder
-        return _uiState.value.videos.filter { it.key != video.key }.take(12)
+        return scoped.filter { it.key != video.key }.take(12)
     }
 
     fun nextEpisodeOf(video: VideoItem): VideoItem? {
         val channelEpisodes = _uiState.value.videos
-            .filter { it.folder == video.folder }
+            .filter { it.folder == video.folder && it.isAdult == video.isAdult }
             .sortedSerially()
         val idx = channelEpisodes.indexOfFirst { it.key == video.key }
         return if (idx != -1 && idx + 1 < channelEpisodes.size) channelEpisodes[idx + 1] else null

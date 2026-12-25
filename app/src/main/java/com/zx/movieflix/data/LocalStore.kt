@@ -33,6 +33,13 @@ class LocalStore(context: Context) {
         prefs.edit().putString("last_notified_version", version).apply()
     }
 
+    fun isAdultTermsAccepted(): Boolean =
+        prefs.getBoolean("adult_terms_accepted", false)
+
+    fun setAdultTermsAccepted(accepted: Boolean) {
+        prefs.edit().putBoolean("adult_terms_accepted", accepted).apply()
+    }
+
     fun getFavorites(): Set<String> = prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
 
     fun setFavorites(keys: Set<String>) {

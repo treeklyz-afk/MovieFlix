@@ -67,10 +67,13 @@ class VideoThumbLoader(private val context: Context) {
                 }
             }
 
-            // Fast path: direct HTTP thumbnail image (e.g., pre-generated poster JPG)
+            // Fast path: direct HTTP thumbnail image (movie poster / pre-generated JPG)
             if (!thumbnailUrl.isNullOrBlank()) {
                 val remoteBmp = runCatching {
-                    val req = Request.Builder().url(thumbnailUrl).build()
+                    val req = Request.Builder()
+                        .url(thumbnailUrl)
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) MovieFlix/1.4")
+                        .build()
                     httpClient.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) return@use null
                         val bytes = resp.body?.bytes() ?: return@use null

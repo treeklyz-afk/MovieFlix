@@ -55,9 +55,10 @@ fun ChannelsScreen(
 ) {
     var selectedFilter by remember { mutableStateOf("All") }
 
-    val filteredFolders = remember(state.folders, selectedFilter) {
-        if (selectedFilter == "All") state.folders
-        else state.folders.filter { it.name.equals(selectedFilter, true) }
+    val filteredFolders = remember(state.folders, state.videos, selectedFilter) {
+        val base = state.regularFolders
+        if (selectedFilter == "All") base
+        else base.filter { it.name.equals(selectedFilter, true) }
     }
 
     Column(
@@ -94,7 +95,7 @@ fun ChannelsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(bottom = 14.dp)
         ) {
-            val chips = listOf("All") + state.folders.map { it.name }
+            val chips = listOf("All") + state.regularFolders.map { it.name }
             items(chips) { chip ->
                 val active = selectedFilter == chip
                 Box(
@@ -133,7 +134,7 @@ fun ChannelsScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(filteredFolders, key = { it.path }) { folder ->
-                    val vids = state.videos.filter {
+                    val vids = state.regularVideos.filter {
                         it.folder.equals(folder.path, true) || it.folder.startsWith("${folder.path}/", true)
                     }
                     ChannelGridCard(

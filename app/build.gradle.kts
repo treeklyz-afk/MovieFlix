@@ -12,8 +12,8 @@ android {
         applicationId = "com.zx.movieflix"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -72,8 +72,9 @@ dependencies {
 
     implementation("androidx.navigation:navigation-compose:2.8.4")
 
-    // Media3 ExoPlayer for smooth HTTP 206 Range streaming
+    // Media3 ExoPlayer for smooth HTTP Range & HLS (.m3u8) streaming
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
 

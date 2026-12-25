@@ -24,7 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -477,9 +477,9 @@ fun SectionHeader(
 enum class BottomTab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Home", Icons.Rounded.Home),
     CHANNELS("channels", "Channels", Icons.Rounded.VideoLibrary),
+    ADULT("adult", "18+", Icons.Rounded.LocalFireDepartment),
     DOWNLOADS("downloads", "Downloads", Icons.Rounded.Download),
     SETTINGS("settings", "Settings", Icons.Rounded.Settings),
-    ABOUT("about", "About", Icons.Rounded.Info),
 }
 
 @Composable

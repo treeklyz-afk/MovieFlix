@@ -46,6 +46,7 @@ import com.zx.movieflix.ui.AppViewModel
 import com.zx.movieflix.ui.components.BottomTab
 import com.zx.movieflix.ui.components.MovieFlixBottomBar
 import com.zx.movieflix.ui.screens.AboutScreen
+import com.zx.movieflix.ui.screens.AdultScreen
 import com.zx.movieflix.ui.screens.ChannelDetailScreen
 import com.zx.movieflix.ui.screens.ChannelsScreen
 import com.zx.movieflix.ui.screens.DownloadsScreen
@@ -263,12 +264,37 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                     )
                 }
 
+                composable("adult") {
+                    AdultScreen(
+                        state = state,
+                        downloads = downloads,
+                        thumbLoader = vm.thumbLoader,
+                        onAcceptTerms = { vm.acceptAdultTerms() },
+                        onLockAdult = { vm.lockAdultSection() },
+                        onExitToHome = {
+                            navController.navigate("home") {
+                                popUpTo("home") { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onRefresh = { vm.refreshAll() },
+                        onPlayVideo = playVideo,
+                        onOpenDetail = openVideoDetail,
+                        onToggleFavorite = { vm.toggleFavorite(it) },
+                        onDownload = { vm.startDownload(it) }
+                    )
+                }
+
                 composable("settings") {
                     SettingsScreen(
                         settings = state.settings,
+                        adultTermsAccepted = state.adultTermsAccepted,
                         isCheckingUpdate = state.isCheckingUpdate,
                         onUpdateSetting = { vm.updateSetting(it) },
                         onCheckUpdates = { vm.checkForUpdates(manual = true) },
+                        onLockAdult = { vm.lockAdultSection() },
+                        onOpenAbout = { navController.navigate("about") },
                         onClearCache = { vm.clearAllCaches() },
                         onResetDefaults = { vm.resetSettings() }
                     )

@@ -197,18 +197,24 @@ fun VideoDetailScreen(
                     MetaBadge(text = "Episode $ep", bg = AppColors.Surface, fg = AppColors.TextPrimary)
                 }
                 MetaBadge(text = "Fast HD Stream", bg = AppColors.Surface, fg = AppColors.TextSecondary)
+                if (video.isAdult) {
+                    MetaBadge(text = "18+", bg = Color(0xFFDC2626).copy(alpha = 0.25f), fg = Color(0xFFFCA5A5))
+                }
             }
 
             Spacer(Modifier.height(14.dp))
 
+            val baseDesc = video.description.trim().ifBlank {
+                "Watch ${video.displayTitle} from ${video.channelName} in smooth HD quality with instant seeking and offline download support."
+            }
             val summaryText = if (expanded) {
-                "Watch ${video.displayTitle} from ${video.channelName} in smooth HD quality with instant seeking and offline download support.\n\n" +
+                "$baseDesc\n\n" +
                     "• Channel: ${video.channelName}\n" +
-                    "• Episode: ${video.displayTitle}\n" +
-                    "• Quality: HD (${video.extensionBadge})\n" +
+                    "• Title: ${video.displayTitle}\n" +
+                    "• Format: HD (${video.extensionBadge})\n" +
                     "• Size: ${video.formattedSize}"
             } else {
-                "Watch ${video.displayTitle} from ${video.channelName} in smooth HD quality with fast streaming and offline playback."
+                baseDesc
             }
             Text(
                 text = summaryText,

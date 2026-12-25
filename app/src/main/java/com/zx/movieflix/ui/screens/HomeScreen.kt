@@ -201,7 +201,9 @@ fun HomeScreen(
                 }
             }
             else -> {
-                val heroVideos = state.videos.sortedSerially().take(5)
+                val regVideos = state.regularVideos
+                val regFolders = state.regularFolders
+                val heroVideos = regVideos.sortedSerially().take(5)
                 val cols = if (settings.compactGrid) 3 else 2
 
                 LazyColumn(
@@ -226,11 +228,11 @@ fun HomeScreen(
                     item {
                         SectionHeader(
                             title = "📺 Channels",
-                            actionText = if (state.folders.size > 4) "See All >" else null,
-                            onAction = if (state.folders.size > 4) onOpenChannels else null
+                            actionText = if (regFolders.size > 4) "See All >" else null,
+                            onAction = if (regFolders.size > 4) onOpenChannels else null
                         )
                         Spacer(Modifier.height(12.dp))
-                        if (state.folders.isEmpty()) {
+                        if (regFolders.isEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -252,13 +254,13 @@ fun HomeScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                state.folders.chunked(cols).forEach { rowItems ->
+                                regFolders.chunked(cols).forEach { rowItems ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         rowItems.forEach { folder ->
-                                            val vids = state.videos.filter {
+                                            val vids = regVideos.filter {
                                                 it.folder.equals(folder.path, true) ||
                                                     it.folder.startsWith("${folder.path}/", true)
                                             }.sortedSerially()

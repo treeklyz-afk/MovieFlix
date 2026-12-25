@@ -17,7 +17,9 @@ data class VideoItem(
     val etag: String? = null,
     val streamUrl: String = "",
     val downloadUrl: String = "",
-    val thumbnailUrl: String? = null
+    val thumbnailUrl: String? = null,
+    val description: String = "",
+    val isAdult: Boolean = false
 ) {
     val parsedEpisode: Int?
         get() {
@@ -29,8 +31,15 @@ data class VideoItem(
 
     val displayTitle: String
         get() {
+            val cleanTitle = title.substringBeforeLast(".").trim()
+            val isAutoName = cleanTitle.isBlank() ||
+                Regex("^(?:episode|ep|e)\\s*0*\\d+$", RegexOption.IGNORE_CASE).matches(cleanTitle) ||
+                cleanTitle.equals(name.substringBeforeLast("."), ignoreCase = true)
             val ep = parsedEpisode
-            if (ep != null) return "Episode $ep"
+            if (ep != null && isAutoName) return "Episode $ep"
+            if (cleanTitle.isNotBlank() && !cleanTitle.equals(name, ignoreCase = true) && !cleanTitle.startsWith("VID_", ignoreCase = true)) {
+                return cleanTitle.replace("_", " ").replace(Regex("\\s+"), " ").trim()
+            }
             val raw = title.ifBlank { name }.substringBeforeLast(".")
             val camMatch = Regex("^VID_(\\d{4})(\\d{2})(\\d{2})_(\\d{2})(\\d{2})\\d*(?:_\\d+)?$", RegexOption.IGNORE_CASE)
                 .matchEntire(raw.trim())
@@ -48,10 +57,13 @@ data class VideoItem(
         get() = folder.substringAfterLast("/").ifBlank { "General" }
 
     val extensionBadge: String
-        get() = name.substringAfterLast(".", "MP4").uppercase(Locale.US).take(4)
+        get() {
+            if (streamUrl.contains(".m3u8", ignoreCase = true)) return "HLS"
+            return name.substringAfterLast(".", "MP4").uppercase(Locale.US).take(4)
+        }
 
     val formattedSize: String
-        get() = formatBytes(size)
+        get() = if (size <= 0L) "Stream" else formatBytes(size)
 
     val uploadYear: String
         get() = uploaded?.take(4)?.takeIf { it.all { ch -> ch.isDigit() } } ?: "2026"
@@ -72,7 +84,10 @@ data class ChannelFolder(
     val name: String = "",
     val parent: String = "",
     val apiUrl: String = "",
-    val videosUrl: String = ""
+    val videosUrl: String = "",
+    val isAdult: Boolean = false,
+    val thumbnailUrl: String? = null,
+    val videoCount: Int = 0
 )
 
 data class VideosResponse(
