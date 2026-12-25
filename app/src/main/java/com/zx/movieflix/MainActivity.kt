@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -129,31 +130,12 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
         navController.navigate("channel_detail")
     }
 
-    Scaffold(
-        containerColor = AppColors.Bg,
-        bottomBar = {
-            if (showBottomBar) {
-                MovieFlixBottomBar(
-                    currentRoute = currentRoute,
-                    onSelect = { tab ->
-                        if (currentRoute != tab.route) {
-                            navController.navigate(tab.route) {
-                                popUpTo("home") { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppColors.Bg)
-                .padding(bottom = innerPadding.calculateBottomPadding())
-        ) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.Bg)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
                 startDestination = "home"
@@ -175,6 +157,8 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                         onOpenChannel = openChannel,
                         onOpenVideo = openVideoDetail,
                         onPlayNow = playVideo,
+                        onToggleFavorite = { vm.toggleFavorite(it) },
+                        onClearHistory = { vm.clearWatchHistory() },
                         onUpdateClick = { info -> updateDialogInfo = info }
                     )
                 }
@@ -367,6 +351,23 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                         )
                     }
                 }
+            }
+        }
+
+        if (showBottomBar) {
+            Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                MovieFlixBottomBar(
+                    currentRoute = currentRoute,
+                    onSelect = { tab ->
+                        if (currentRoute != tab.route) {
+                            navController.navigate(tab.route) {
+                                popUpTo("home") { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    }
+                )
             }
         }
     }

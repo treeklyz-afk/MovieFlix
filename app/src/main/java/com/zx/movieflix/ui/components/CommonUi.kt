@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -60,38 +61,21 @@ import com.zx.movieflix.ui.theme.AppColors
 @Composable
 fun MovieFlixLogo(modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(
-                    Brush.linearGradient(listOf(AppColors.PrimaryBright, AppColors.Primary))
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = "MovieFlix",
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(Modifier.width(8.dp))
         Text(
-            text = "Movie",
-            color = AppColors.TextPrimary,
-            fontSize = 19.sp,
+            text = "RED ",
+            color = AppColors.Primary,
+            fontSize = 18.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.4).sp,
+            letterSpacing = 1.2.sp,
             maxLines = 1,
             softWrap = false
         )
         Text(
-            text = "Flix",
-            color = AppColors.PrimaryLight,
-            fontSize = 19.sp,
+            text = "MOVIES",
+            color = Color.White,
+            fontSize = 18.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.4).sp,
+            letterSpacing = 1.2.sp,
             maxLines = 1,
             softWrap = false
         )
@@ -132,8 +116,7 @@ fun VideoThumbnailBox(
     val grad = remember(video.key) { AppColors.gradientFor(video.channelName + video.key) }
 
     Box(
-        modifier = modifier
-            .background(Brush.verticalGradient(grad))
+        modifier = modifier.background(Brush.verticalGradient(grad))
     ) {
         val displayBmp = bitmap ?: assetFallback
         if (displayBmp != null) {
@@ -148,7 +131,7 @@ fun VideoThumbnailBox(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.85f))
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.2f), Color.Black.copy(alpha = 0.84f))
                         )
                     )
             )
@@ -156,7 +139,7 @@ fun VideoThumbnailBox(
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.2f),
+                tint = Color.White.copy(alpha = 0.22f),
                 modifier = Modifier.size(44.dp).align(Alignment.Center)
             )
         }
@@ -168,7 +151,7 @@ fun VideoThumbnailBox(
                     .align(Alignment.Center)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.58f))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape),
+                    .border(1.5.dp, Color.White.copy(alpha = 0.5f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -221,7 +204,7 @@ fun VideoPosterCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.75f)
+                .aspectRatio(0.74f)
                 .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
         ) {
             VideoThumbnailBox(
@@ -238,7 +221,7 @@ fun VideoPosterCard(
                         .align(Alignment.TopStart)
                         .padding(6.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(AppColors.Primary.copy(alpha = 0.9f))
+                        .background(Color.Black.copy(alpha = 0.72f))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -272,7 +255,7 @@ fun VideoPosterCard(
             if (showProgressBars && progressFraction > 0.02f) {
                 LinearProgressIndicator(
                     progress = { progressFraction.coerceIn(0f, 1f) },
-                    color = AppColors.PrimaryBright,
+                    color = AppColors.Primary,
                     trackColor = Color.White.copy(alpha = 0.25f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -323,10 +306,10 @@ fun ChannelGridCard(
 
     Box(
         modifier = modifier
-            .height(if (compact) 118.dp else 150.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(if (compact) 114.dp else 142.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(Brush.linearGradient(grad))
-            .border(1.dp, AppColors.Border.copy(alpha = 0.9f), RoundedCornerShape(16.dp))
+            .border(1.dp, AppColors.Border, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
     ) {
         if (sampleVideo != null) {
@@ -351,16 +334,16 @@ fun ChannelGridCard(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.8f))
+                        listOf(Color.Black.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.85f))
                     )
                 )
         )
         Icon(
             imageVector = Icons.Rounded.Folder,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.16f),
+            tint = Color.White.copy(alpha = 0.14f),
             modifier = Modifier
-                .size(if (compact) 38.dp else 52.dp)
+                .size(if (compact) 36.dp else 48.dp)
                 .align(Alignment.TopEnd)
                 .padding(top = 6.dp, end = 6.dp)
         )
@@ -368,10 +351,10 @@ fun ChannelGridCard(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(if (compact) 7.dp else 10.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(AppColors.Primary.copy(alpha = 0.9f))
-                    .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 3.dp)
+                    .padding(if (compact) 7.dp else 9.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = if (compact) "$videoCount EP" else "$videoCount ${if (videoCount == 1) "Episode" else "Episodes"}",
@@ -386,21 +369,21 @@ fun ChannelGridCard(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(if (compact) 8.dp else 12.dp)
+                .padding(if (compact) 8.dp else 11.dp)
         ) {
             Text(
                 text = channel.name,
                 color = Color.White,
-                fontSize = if (compact) 12.5.sp else 16.sp,
+                fontSize = if (compact) 12.sp else 15.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (!compact) {
                 Text(
-                    text = "Watch Serial Episodes ▶",
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 10.sp,
+                    text = "Watch Episodes ▶",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false
@@ -414,21 +397,21 @@ fun ChannelGridCard(
 fun MetaBadge(
     text: String,
     modifier: Modifier = Modifier,
-    bg: Color = AppColors.SurfaceSoft,
-    fg: Color = AppColors.TextPrimary
+    bg: Color = Color.Black.copy(alpha = 0.55f),
+    fg: Color = Color.White
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(bg)
-            .border(1.dp, AppColors.Border, RoundedCornerShape(6.dp))
-            .padding(horizontal = 7.dp, vertical = 3.dp)
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text(
             text = text,
             color = fg,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false
         )
@@ -449,20 +432,31 @@ fun SectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            color = AppColors.TextPrimary,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Signature RED vertical accent bar matching reference screenshot
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(17.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(AppColors.Primary)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = title,
+                color = AppColors.TextPrimary,
+                fontSize = 16.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (actionText != null && onAction != null) {
             Text(
                 text = actionText,
-                color = AppColors.PrimaryLight,
+                color = AppColors.TextSecondary,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
@@ -478,7 +472,7 @@ enum class BottomTab(val route: String, val label: String, val icon: ImageVector
     HOME("home", "Home", Icons.Rounded.Home),
     CHANNELS("channels", "Channels", Icons.Rounded.VideoLibrary),
     ADULT("adult", "18+", Icons.Rounded.LocalFireDepartment),
-    DOWNLOADS("downloads", "Downloads", Icons.Rounded.Download),
+    DOWNLOADS("downloads", "Saved", Icons.Rounded.Download),
     SETTINGS("settings", "Settings", Icons.Rounded.Settings),
 }
 
@@ -487,47 +481,59 @@ fun MovieFlixBottomBar(
     currentRoute: String?,
     onSelect: (BottomTab) -> Unit
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.NavBg)
-            .border(width = 0.5.dp, color = AppColors.Border.copy(alpha = 0.65f))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f), Color.Black)
+                )
+            )
             .navigationBarsPadding()
-            .height(62.dp)
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        BottomTab.entries.forEach { tab ->
-            val active = currentRoute == tab.route
-            val tint = if (active) AppColors.PrimaryLight else AppColors.TextSecondary
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 2.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (active) AppColors.Primary.copy(alpha = 0.18f) else Color.Transparent)
-                    .clickable { onSelect(tab) }
-                    .padding(vertical = 6.dp, horizontal = 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.label,
-                        tint = tint,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = tab.label,
-                        color = tint,
-                        fontSize = 9.5.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
+        // Floating Rounded Pill Dock with solid WHITE active capsule (matching reference)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .shadow(16.dp, RoundedCornerShape(99.dp))
+                .clip(RoundedCornerShape(99.dp))
+                .background(AppColors.NavBg.copy(alpha = 0.96f))
+                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(99.dp))
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BottomTab.entries.forEach { tab ->
+                val active = currentRoute == tab.route
+                val fg = if (active) Color(0xFF0A0A0D) else AppColors.TextSecondary
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(if (active) Color.White else Color.Transparent)
+                        .clickable { onSelect(tab) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = fg,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Text(
+                            text = tab.label,
+                            color = fg,
+                            fontSize = 9.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

@@ -40,34 +40,35 @@ val MovieFlixTypography = Typography(
 )
 
 object AppColors {
-    val Bg = Color(0xFF070511)
-    val BgElevated = Color(0xFF100C21)
-    val Surface = Color(0xFF17122B)
-    val SurfaceSoft = Color(0xFF211B3C)
-    val Border = Color(0xFF2D2550)
-    val Primary = Color(0xFF7C3AED)
-    val PrimaryBright = Color(0xFF9333EA)
-    val PrimaryLight = Color(0xFFC084FC)
+    // True OLED Cinema Dark + Signature Crimson Red palette
+    val Bg = Color(0xFF050507)
+    val BgElevated = Color(0xFF0D0D12)
+    val Surface = Color(0xFF131319)
+    val SurfaceSoft = Color(0xFF1D1D26)
+    val Border = Color(0xFF282834)
+    val Primary = Color(0xFFE50914)
+    val PrimaryBright = Color(0xFFFF1E2D)
+    val PrimaryLight = Color(0xFFFF5C66)
     val AccentPink = Color(0xFFEC4899)
     val Gold = Color(0xFFF59E0B)
     val GoldSoft = Color(0xFFFACC15)
     val Green = Color(0xFF22C55E)
     val Cyan = Color(0xFF22D3EE)
     val Danger = Color(0xFFEF4444)
-    val TextPrimary = Color(0xFFF8F7FF)
-    val TextSecondary = Color(0xFFA6A0C2)
-    val TextMuted = Color(0xFF736D90)
-    val NavBg = Color(0xFF0C0919)
+    val TextPrimary = Color(0xFFFFFFFF)
+    val TextSecondary = Color(0xFF9CA3AF)
+    val TextMuted = Color(0xFF6B7280)
+    val NavBg = Color(0xFF16161E)
 
     val PosterGradients: List<List<Color>> = listOf(
-        listOf(Color(0xFF6D28D9), Color(0xFF311042), Color(0xFF070511)),
-        listOf(Color(0xFFB91C1C), Color(0xFF450A0A), Color(0xFF070511)),
-        listOf(Color(0xFF0369A1), Color(0xFF0C1E35), Color(0xFF070511)),
-        listOf(Color(0xFFC2410C), Color(0xFF431407), Color(0xFF070511)),
-        listOf(Color(0xFF0F766E), Color(0xFF082F2E), Color(0xFF070511)),
-        listOf(Color(0xFFA21CAF), Color(0xFF3B0764), Color(0xFF070511)),
-        listOf(Color(0xFF4338CA), Color(0xFF1E1B4B), Color(0xFF070511)),
-        listOf(Color(0xFFB45309), Color(0xFF451A03), Color(0xFF070511)),
+        listOf(Color(0xFF7F1D1D), Color(0xFF2A090B), Color(0xFF050507)),
+        listOf(Color(0xFF1E3A5F), Color(0xFF0B1524), Color(0xFF050507)),
+        listOf(Color(0xFF581C87), Color(0xFF1F0A33), Color(0xFF050507)),
+        listOf(Color(0xFF9A3412), Color(0xFF311106), Color(0xFF050507)),
+        listOf(Color(0xFF115E59), Color(0xFF062422), Color(0xFF050507)),
+        listOf(Color(0xFF3730A3), Color(0xFF13113A), Color(0xFF050507)),
+        listOf(Color(0xFF831843), Color(0xFF2D0817), Color(0xFF050507)),
+        listOf(Color(0xFF854D0E), Color(0xFF2A1805), Color(0xFF050507)),
     )
 
     fun gradientFor(seed: String): List<Color> {

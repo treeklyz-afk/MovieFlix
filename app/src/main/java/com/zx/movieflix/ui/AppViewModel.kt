@@ -246,6 +246,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(watchHistory = updated) }
     }
 
+    fun clearWatchHistory() {
+        store.clearWatchHistory()
+        _uiState.update { it.copy(watchHistory = emptyMap(), message = "Continue Watching cleared") }
+    }
+
     fun selectVideo(video: VideoItem) {
         _uiState.update { it.copy(selectedVideo = video) }
     }

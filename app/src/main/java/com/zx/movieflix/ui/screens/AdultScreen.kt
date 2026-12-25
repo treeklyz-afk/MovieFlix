@@ -240,7 +240,7 @@ private fun AdultTermsGate(
         ) {
             Text("Exit to Home", color = AppColors.TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(92.dp))
     }
 }
 
@@ -412,7 +412,7 @@ private fun AdultYouTubeFeed(
             // Full-width YouTube-style vertical video feed
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 items(filtered, key = { it.key }) { video ->

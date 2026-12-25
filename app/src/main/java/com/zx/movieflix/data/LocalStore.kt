@@ -83,6 +83,10 @@ class LocalStore(context: Context) {
         return current
     }
 
+    fun clearWatchHistory() {
+        prefs.edit().remove("watch_history").apply()
+    }
+
     fun getDownloads(): Map<String, DownloadRecord> {
         val json = prefs.getString("downloads", null) ?: return emptyMap()
         return runCatching {
