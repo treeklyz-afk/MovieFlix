@@ -118,4 +118,32 @@ object NotificationHelper {
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(UPDATE_NOTIF_ID, notif) }
     }
+
+    fun showBroadcastNotification(context: Context, bc: BroadcastMessage) {
+        if (!canNotify(context)) return
+        ensureChannels(context)
+        val intent = if (!bc.actionUrl.isNullOrBlank()) {
+            Intent(Intent.ACTION_VIEW, Uri.parse(bc.actionUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        }
+        val pi = PendingIntent.getActivity(
+            context, bc.id.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(bc.title)
+            .setContentText(bc.message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bc.message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(8000 + (kotlin.math.abs(bc.id.hashCode()) % 999), notif) }
+    }
 }

@@ -105,23 +105,34 @@ fun AboutScreen(
                 modifier = Modifier.fillMaxSize().padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.linearGradient(listOf(AppColors.PrimaryBright, AppColors.Primary))
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                val logoBmp = remember { com.zx.movieflix.data.AssetImageLoader.loadBitmap(context, com.zx.movieflix.data.AssetImageLoader.APP_LOGO) }
+                if (logoBmp != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = logoBmp.asImageBitmap(),
+                        contentDescription = "RED MOVIES",
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.size(54.dp).clip(RoundedCornerShape(14.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Brush.linearGradient(listOf(AppColors.PrimaryBright, AppColors.Primary))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    }
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text("MovieFlix", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Version ${BuildConfig.VERSION_NAME}", color = AppColors.PrimaryLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("RED ", color = AppColors.Primary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("MOVIES", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Text("Version ${BuildConfig.VERSION_NAME}", color = AppColors.PrimaryLight, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(2.dp))
-                    Text("Fast HD Video & Serial Episode Player", color = AppColors.TextSecondary, fontSize = 11.5.sp)
+                    Text("Fast HD Video & Smart Web Player", color = AppColors.TextSecondary, fontSize = 11.sp)
                 }
             }
         }

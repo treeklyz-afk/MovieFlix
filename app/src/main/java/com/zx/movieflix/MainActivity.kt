@@ -46,6 +46,7 @@ import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.ui.AppViewModel
 import com.zx.movieflix.ui.components.BottomTab
 import com.zx.movieflix.ui.components.MovieFlixBottomBar
+import com.zx.movieflix.ui.components.PopupAdDialog
 import com.zx.movieflix.ui.screens.AboutScreen
 import com.zx.movieflix.ui.screens.AdultScreen
 import com.zx.movieflix.ui.screens.ChannelDetailScreen
@@ -53,10 +54,13 @@ import com.zx.movieflix.ui.screens.ChannelsScreen
 import com.zx.movieflix.ui.screens.DownloadsScreen
 import com.zx.movieflix.ui.screens.FavoritesScreen
 import com.zx.movieflix.ui.screens.HomeScreen
+import com.zx.movieflix.ui.screens.OnboardingScreen
 import com.zx.movieflix.ui.screens.PlayerScreen
 import com.zx.movieflix.ui.screens.SearchScreen
 import com.zx.movieflix.ui.screens.SettingsScreen
+import com.zx.movieflix.ui.screens.SplashScreen
 import com.zx.movieflix.ui.screens.VideoDetailScreen
+import com.zx.movieflix.ui.screens.WebVideoPlayerScreen
 import com.zx.movieflix.ui.theme.AppColors
 import com.zx.movieflix.ui.theme.MovieFlixTheme
 
@@ -344,10 +348,22 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             onSaveSpeed = { spd -> vm.savePlaybackSpeed(spd) },
                             onOpenRelated = { item ->
                                 vm.selectVideo(item)
-                                navController.navigate("player") {
+                                val target = if (item.shouldUseWebPlayer) "web_player" else "player"
+                                navController.navigate(target) {
                                     popUpTo("player") { inclusive = true }
                                 }
                             }
+                        )
+                    }
+                }
+
+                composable("web_player") {
+                    val video = state.selectedVideo
+                    if (video != null) {
+                        WebVideoPlayerScreen(
+                            video = video,
+                            settings = state.settings,
+                            onBack = { navController.popBackStack() }
                         )
                     }
                 }
@@ -367,6 +383,57 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             }
                         }
                     }
+                )
+            }
+        }
+    }
+
+    val pastIntro = currentRoute != "splash" && currentRoute != "onboarding"
+
+    // Live Broadcast Notification Dialog (sent from Admin Panel)
+    if (pastIntro) {
+        state.activeBroadcast?.let { bc ->
+            AlertDialog(
+                onDismissRequest = { vm.dismissBroadcast() },
+                containerColor = AppColors.BgElevated,
+                title = {
+                    Text(bc.title, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                },
+                text = {
+                    Text(bc.message, color = AppColors.TextSecondary, fontSize = 13.5.sp)
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            vm.dismissBroadcast()
+                            if (!bc.actionUrl.isNullOrBlank()) {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(bc.actionUrl)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                runCatching { context.startActivity(intent) }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
+                    ) {
+                        Text(if (!bc.actionUrl.isNullOrBlank()) "Open" else "Got It", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = if (!bc.actionUrl.isNullOrBlank()) {
+                    {
+                        TextButton(onClick = { vm.dismissBroadcast() }) {
+                            Text("Close", color = AppColors.TextSecondary)
+                        }
+                    }
+                } else null
+            )
+        }
+
+        // Live Cloudflare-Published Popup Ad (shown at most once per session)
+        if (state.activeBroadcast == null) {
+            state.popupAd?.let { ad ->
+                PopupAdDialog(
+                    ad = ad,
+                    onDismiss = { vm.dismissPopupAd() }
                 )
             }
         }

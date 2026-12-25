@@ -19,8 +19,25 @@ data class VideoItem(
     val downloadUrl: String = "",
     val thumbnailUrl: String? = null,
     val description: String = "",
-    val isAdult: Boolean = false
+    val isAdult: Boolean = false,
+    val isWebVideo: Boolean = false
 ) {
+    val shouldUseWebPlayer: Boolean
+        get() {
+            if (isWebVideo) return true
+            val url = streamUrl.trim()
+            if (url.startsWith("file:") || url.startsWith("content:")) return false
+            val base = url.substringBefore("?").substringBefore("#").lowercase(Locale.US)
+            if (base.endsWith(".mp4") || base.endsWith(".m3u8") || base.endsWith(".mpd") ||
+                base.endsWith(".mkv") || base.endsWith(".webm") || base.endsWith(".mov") ||
+                base.endsWith(".avi") || base.endsWith(".3gp") || base.endsWith(".ts") ||
+                base.contains("/stream/") || base.contains("/stream-e2/")
+            ) return false
+            return base.endsWith(".html") || base.endsWith(".htm") || base.endsWith(".php") ||
+                base.contains("/embed") || base.contains("/embedframe") || base.contains("/player/") ||
+                contentType.equals("text/html", ignoreCase = true)
+        }
+
     val parsedEpisode: Int?
         get() {
             if (episodeNumber != null && episodeNumber > 0) return episodeNumber
@@ -58,12 +75,13 @@ data class VideoItem(
 
     val extensionBadge: String
         get() {
+            if (shouldUseWebPlayer) return "WEB"
             if (streamUrl.contains(".m3u8", ignoreCase = true)) return "HLS"
             return name.substringAfterLast(".", "MP4").uppercase(Locale.US).take(4)
         }
 
     val formattedSize: String
-        get() = if (size <= 0L) "Stream" else formatBytes(size)
+        get() = if (size <= 0L) (if (shouldUseWebPlayer) "Web HD" else "Stream") else formatBytes(size)
 
     val uploadYear: String
         get() = uploaded?.take(4)?.takeIf { it.all { ch -> ch.isDigit() } } ?: "2026"
@@ -112,6 +130,37 @@ data class BrowseResponse(
     val videos: List<VideoItem> = emptyList(),
     val files: List<VideoItem> = emptyList(),
     val error: String? = null
+)
+
+data class BroadcastMessage(
+    val id: String = "",
+    val title: String = "",
+    val message: String = "",
+    val imageUrl: String? = null,
+    val actionUrl: String? = null,
+    val createdAt: String = ""
+)
+
+data class AdItem(
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val imageUrl: String? = null,
+    val clickUrl: String = "",
+    val placement: String = "banner",
+    val active: Boolean = true,
+    val createdAt: String = ""
+)
+
+data class AdsConfig(
+    val enabled: Boolean = false,
+    val items: List<AdItem> = emptyList()
+)
+
+data class AppConfigResponse(
+    val ok: Boolean = false,
+    val broadcasts: List<BroadcastMessage> = emptyList(),
+    val ads: AdsConfig = AdsConfig()
 )
 
 data class AppSettings(

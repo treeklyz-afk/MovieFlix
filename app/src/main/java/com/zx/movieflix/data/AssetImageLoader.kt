@@ -9,6 +9,7 @@ import kotlin.math.abs
 object AssetImageLoader {
     private val cache = ConcurrentHashMap<String, Bitmap>()
 
+    const val APP_LOGO = "image_pack/app_logo.png"
     const val HERO_BACKDROP = "image_pack/hero_backdrop.jpg"
     private val CHANNEL_PACK = listOf(
         "image_pack/channel_action.jpg",

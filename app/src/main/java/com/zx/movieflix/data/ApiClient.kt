@@ -53,4 +53,20 @@ class ApiClient(
         if (!res.ok) throw IllegalStateException("Unable to load channels")
         return res.folders
     }
+
+    suspend fun fetchAppConfig(): AppConfigResponse = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = "${baseUrl.trimEnd('/')}/api/app-config"
+            val req = Request.Builder()
+                .url(url)
+                .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
+                .get()
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use AppConfigResponse()
+                val body = resp.body?.string().orEmpty()
+                gson.fromJson(body, AppConfigResponse::class.java) ?: AppConfigResponse()
+            }
+        }.getOrDefault(AppConfigResponse())
+    }
 }

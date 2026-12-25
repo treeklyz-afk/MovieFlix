@@ -40,6 +40,20 @@ class LocalStore(context: Context) {
         prefs.edit().putBoolean("adult_terms_accepted", accepted).apply()
     }
 
+    fun isOnboardingDone(): Boolean =
+        prefs.getBoolean("onboarding_done_v1", false)
+
+    fun setOnboardingDone(done: Boolean) {
+        prefs.edit().putBoolean("onboarding_done_v1", done).apply()
+    }
+
+    fun getLastBroadcastId(): String =
+        prefs.getString("last_broadcast_id", "") ?: ""
+
+    fun setLastBroadcastId(id: String) {
+        prefs.edit().putString("last_broadcast_id", id).apply()
+    }
+
     fun getFavorites(): Set<String> = prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
 
     fun setFavorites(keys: Set<String>) {

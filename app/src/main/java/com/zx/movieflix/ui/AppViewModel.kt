@@ -6,8 +6,11 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zx.movieflix.BuildConfig
+import com.zx.movieflix.data.AdItem
+import com.zx.movieflix.data.AdsConfig
 import com.zx.movieflix.data.ApiClient
 import com.zx.movieflix.data.AppSettings
+import com.zx.movieflix.data.BroadcastMessage
 import com.zx.movieflix.data.ChannelFolder
 import com.zx.movieflix.data.DownloadRecord
 import com.zx.movieflix.data.LocalStore
@@ -40,6 +43,10 @@ data class AppUiState(
     val watchHistory: Map<String, WatchProgress> = emptyMap(),
     val settings: AppSettings = AppSettings(),
     val adultTermsAccepted: Boolean = false,
+    val onboardingDone: Boolean = false,
+    val adsConfig: AdsConfig = AdsConfig(),
+    val activeBroadcast: BroadcastMessage? = null,
+    val popupAd: AdItem? = null,
     val updateInfo: UpdateInfo? = null,
     val selectedChannel: ChannelFolder? = null,
     val selectedVideo: VideoItem? = null,
@@ -48,6 +55,8 @@ data class AppUiState(
     fun findVideoByKey(key: String): VideoItem? = videos.firstOrNull { it.key == key }
     val regularVideos: List<VideoItem> get() = videos.filter { !it.isAdult }
     val adultVideos: List<VideoItem> get() = videos.filter { it.isAdult }
+    val activeBannerAds: List<AdItem>
+        get() = if (adsConfig.enabled) adsConfig.items.filter { it.active && it.placement != "popup" } else emptyList()
     val regularFolders: List<ChannelFolder>
         get() = folders.filter { f ->
             !f.isAdult && regularVideos.any { v -> v.folder.equals(f.path, true) || v.folder.startsWith("${f.path}/", true) }
@@ -65,6 +74,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val apiClient = ApiClient(application, BuildConfig.DEFAULT_API_BASE_URL)
     val downloadManager = VideoDownloadManager(application, store)
     val thumbLoader = VideoThumbLoader(application)
+    private var popupShownThisSession = false
 
     private val initialVideos = store.getCachedVideos().sortedSerially()
     private val initialFolders = store.getCachedFolders()
@@ -80,6 +90,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             watchHistory = store.getWatchHistory(),
             settings = store.getSettings(),
             adultTermsAccepted = store.isAdultTermsAccepted(),
+            onboardingDone = store.isOnboardingDone(),
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
@@ -103,9 +114,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val foldersDeferred = async { apiClient.fetchFolders() }
                 val videosDeferred = async { apiClient.fetchVideos() }
+                val configDeferred = async { apiClient.fetchAppConfig() }
 
                 val folders = foldersDeferred.await()
                 val videos = videosDeferred.await().sortedSerially()
+                val appConfig = configDeferred.await()
 
                 val mergedMap = LinkedHashMap<String, ChannelFolder>()
                 folders.forEach { mergedMap[it.path] = it }
@@ -124,12 +137,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 store.cacheVideos(videos)
                 store.cacheFolders(finalFolders)
 
+                // Check for new Broadcast Notification
+                val latestBc = appConfig.broadcasts.firstOrNull()
+                var newBc: BroadcastMessage? = null
+                if (latestBc != null && latestBc.id.isNotBlank() && latestBc.id != store.getLastBroadcastId()) {
+                    store.setLastBroadcastId(latestBc.id)
+                    newBc = latestBc
+                    NotificationHelper.showBroadcastNotification(getApplication(), latestBc)
+                }
+
+                // Check for Popup Ad (once per session)
+                val popupCandidate = if (!popupShownThisSession && appConfig.ads.enabled) {
+                    appConfig.ads.items.firstOrNull { it.active && it.placement == "popup" }
+                } else null
+                if (popupCandidate != null) popupShownThisSession = true
+
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
                         folders = finalFolders,
                         videos = videos,
+                        adsConfig = appConfig.ads,
+                        activeBroadcast = newBc ?: it.activeBroadcast,
+                        popupAd = popupCandidate ?: it.popupAd,
                         error = null
                     )
                 }
@@ -143,6 +174,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    fun completeOnboarding() {
+        store.setOnboardingDone(true)
+        _uiState.update { it.copy(onboardingDone = true) }
+    }
+
+    fun dismissBroadcast() {
+        _uiState.update { it.copy(activeBroadcast = null) }
+    }
+
+    fun dismissPopupAd() {
+        _uiState.update { it.copy(popupAd = null) }
     }
 
     fun acceptAdultTerms() {

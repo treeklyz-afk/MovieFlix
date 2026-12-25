@@ -228,6 +228,17 @@ fun HomeScreen(
                         }
                     }
 
+                    // Cloudflare-published Sponsored Banner Ad (when enabled)
+                    val bannerAd = state.activeBannerAds.firstOrNull()
+                    if (bannerAd != null) {
+                        item {
+                            com.zx.movieflix.ui.components.SponsoredBannerAd(
+                                ad = bannerAd,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
+
                     // 3. Continue Watching / Featured Widescreen Row
                     val (hasHistory, rowVideos) = continueVideos
                     if (rowVideos.isNotEmpty()) {
