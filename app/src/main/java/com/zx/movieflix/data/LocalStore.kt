@@ -73,4 +73,28 @@ class LocalStore(context: Context) {
     fun saveDownloads(map: Map<String, DownloadRecord>) {
         prefs.edit().putString("downloads", gson.toJson(map)).apply()
     }
+
+    fun cacheVideos(videos: List<VideoItem>) {
+        prefs.edit().putString("cached_videos", gson.toJson(videos)).apply()
+    }
+
+    fun getCachedVideos(): List<VideoItem> {
+        val json = prefs.getString("cached_videos", null) ?: return emptyList()
+        return runCatching {
+            val type = object : TypeToken<List<VideoItem>>() {}.type
+            gson.fromJson<List<VideoItem>>(json, type) ?: emptyList()
+        }.getOrDefault(emptyList())
+    }
+
+    fun cacheFolders(folders: List<ChannelFolder>) {
+        prefs.edit().putString("cached_folders", gson.toJson(folders)).apply()
+    }
+
+    fun getCachedFolders(): List<ChannelFolder> {
+        val json = prefs.getString("cached_folders", null) ?: return emptyList()
+        return runCatching {
+            val type = object : TypeToken<List<ChannelFolder>>() {}.type
+            gson.fromJson<List<ChannelFolder>>(json, type) ?: emptyList()
+        }.getOrDefault(emptyList())
+    }
 }

@@ -18,8 +18,9 @@ class VideoThumbLoader(private val context: Context) {
         File(context.cacheDir, "thumbs").apply { mkdirs() }
     }
     private val memory = ConcurrentHashMap<String, Bitmap>()
-    private val failed = ConcurrentHashMap<String, Boolean>()
-    private val semaphore = Semaphore(2)
+    private val failedAt = ConcurrentHashMap<String, Long>()
+    private val semaphore = Semaphore(4)
+    private val retryCooldownMs = 30_000L
 
     private fun thumbFile(key: String): File {
         val h = MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
@@ -29,9 +30,10 @@ class VideoThumbLoader(private val context: Context) {
 
     suspend fun load(key: String, sourceUrl: String, localPath: String? = null): Bitmap? =
         withContext(Dispatchers.IO) {
+            // 1. Instant memory hit
             memory[key]?.let { return@withContext it }
-            if (failed.containsKey(key)) return@withContext null
 
+            // 2. Instant disk cache hit
             val file = thumbFile(key)
             if (file.exists() && file.length() > 500L) {
                 val bmp = BitmapFactory.decodeFile(file.absolutePath)
@@ -41,34 +43,62 @@ class VideoThumbLoader(private val context: Context) {
                 }
             }
 
+            // Avoid hammering failed URLs continuously during same scroll burst, but allow retry after cooldown
+            val lastFail = failedAt[key]
+            if (lastFail != null && System.currentTimeMillis() - lastFail < retryCooldownMs) {
+                return@withContext null
+            }
+
             semaphore.withPermit {
                 memory[key]?.let { return@withPermit it }
+                if (file.exists() && file.length() > 500L) {
+                    BitmapFactory.decodeFile(file.absolutePath)?.let {
+                        memory[key] = it
+                        return@withPermit it
+                    }
+                }
+
                 val retriever = MediaMetadataRetriever()
                 try {
                     if (!localPath.isNullOrBlank() && File(localPath).exists()) {
                         retriever.setDataSource(localPath)
                     } else {
-                        retriever.setDataSource(sourceUrl, HashMap())
+                        val headers = hashMapOf(
+                            "User-Agent" to "Mozilla/5.0 (Linux; Android 14) MovieFlix/1.1"
+                        )
+                        retriever.setDataSource(sourceUrl, headers)
                     }
-                    val frame = retriever.getFrameAtTime(2_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        ?: return@withPermit null.also { failed[key] = true }
 
-                    val maxWidth = 480
+                    // Try 1s keyframe first (skip black intro frames), then 0s, then fastest keyframe
+                    val frame = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: retriever.getFrameAtTime()
+                        ?: run {
+                            failedAt[key] = System.currentTimeMillis()
+                            return@withPermit null
+                        }
+
+                    val maxWidth = 520
                     val scaled = if (frame.width > maxWidth) {
                         val ratio = maxWidth.toFloat() / frame.width.toFloat()
-                        Bitmap.createScaledBitmap(frame, maxWidth, (frame.height * ratio).toInt().coerceAtLeast(1), true)
+                        Bitmap.createScaledBitmap(
+                            frame,
+                            maxWidth,
+                            (frame.height * ratio).toInt().coerceAtLeast(1),
+                            true
+                        )
                     } else frame
 
                     runCatching {
                         FileOutputStream(file).use { out ->
-                            scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
+                            scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
                         }
                     }
+                    failedAt.remove(key)
                     memory[key] = scaled
                     scaled
                 } catch (_: Exception) {
-                    failed[key] = true
+                    failedAt[key] = System.currentTimeMillis()
                     null
                 } finally {
                     runCatching { retriever.release() }
@@ -78,7 +108,7 @@ class VideoThumbLoader(private val context: Context) {
 
     fun clearCache() {
         memory.clear()
-        failed.clear()
+        failedAt.clear()
         cacheDir.listFiles()?.forEach { runCatching { it.delete() } }
     }
 }

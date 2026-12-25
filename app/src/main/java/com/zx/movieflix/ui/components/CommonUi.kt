@@ -111,9 +111,12 @@ fun VideoThumbnailBox(
     showPlayIcon: Boolean = false
 ) {
     var bitmap by remember(video.key, localPath) { mutableStateOf<Bitmap?>(null) }
+    var isLoadingThumb by remember(video.key, localPath) { mutableStateOf(true) }
 
     LaunchedEffect(video.key, localPath) {
+        isLoadingThumb = true
         bitmap = thumbLoader.load(video.key, video.streamUrl, localPath)
+        isLoadingThumb = false
     }
 
     val grad = remember(video.key) { AppColors.gradientFor(video.channelName + video.key) }
@@ -135,18 +138,25 @@ fun VideoThumbnailBox(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.85f))
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f), Color.Black.copy(alpha = 0.85f))
                         )
                     )
             )
         } else {
-            // Stylized cinema poster watermark when thumbnail is loading/unavailable
+            if (isLoadingThumb) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.White.copy(alpha = 0.06f))
+                )
+            }
+            // Stylized cinema poster watermark while loading or fallback
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.14f),
+                tint = Color.White.copy(alpha = if (isLoadingThumb) 0.24f else 0.16f),
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(46.dp)
                     .align(Alignment.Center)
             )
             Box(
@@ -443,36 +453,44 @@ fun MovieFlixBottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(AppColors.NavBg)
-            .border(width = 1.dp, color = AppColors.Border.copy(alpha = 0.6f))
+            .border(width = 0.5.dp, color = AppColors.Border.copy(alpha = 0.65f))
             .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
+            .height(62.dp)
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
         BottomTab.entries.forEach { tab ->
             val active = currentRoute == tab.route
             val tint = if (active) AppColors.PrimaryLight else AppColors.TextSecondary
-            Column(
+            Box(
                 modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 2.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(12.dp))
+                    .background(if (active) AppColors.Primary.copy(alpha = 0.18f) else Color.Transparent)
                     .clickable { onSelect(tab) }
-                    .background(if (active) AppColors.Primary.copy(alpha = 0.16f) else Color.Transparent)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = tab.label,
-                    tint = tint,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = tab.label,
-                    color = tint,
-                    fontSize = 10.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.label,
+                        tint = tint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = tab.label,
+                        color = tint,
+                        fontSize = 10.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

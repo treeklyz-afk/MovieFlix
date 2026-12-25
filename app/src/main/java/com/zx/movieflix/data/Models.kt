@@ -20,6 +20,14 @@ data class VideoItem(
     val displayTitle: String
         get() {
             val raw = title.ifBlank { name }.substringBeforeLast(".")
+            val camMatch = Regex("^VID_(\\d{4})(\\d{2})(\\d{2})_(\\d{2})(\\d{2})\\d*(?:_\\d+)?$", RegexOption.IGNORE_CASE)
+                .matchEntire(raw.trim())
+            if (camMatch != null) {
+                val (_, month, day, hour, min) = camMatch.destructured
+                val months = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                val mLabel = months.getOrNull(month.toIntOrNull()?.minus(1) ?: -1) ?: month
+                return "Video $day $mLabel · $hour:$min"
+            }
             return raw.replace("_", " ").replace("-", " ").replace(Regex("\\s+"), " ").trim()
                 .ifBlank { name }
         }

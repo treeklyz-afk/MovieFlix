@@ -49,9 +49,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val downloadManager = VideoDownloadManager(application, store)
     val thumbLoader = VideoThumbLoader(application)
 
+    private val initialVideos = store.getCachedVideos()
+    private val initialFolders = store.getCachedFolders()
+
     private val _uiState = MutableStateFlow(
         AppUiState(
             apiBaseUrl = store.getApiBaseUrl(),
+            isLoading = initialVideos.isEmpty(),
+            videos = initialVideos,
+            folders = initialFolders,
             favorites = store.getFavorites(),
             likes = store.getLikes(),
             recentSearches = store.getRecentSearches(),
@@ -62,7 +68,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val downloads: StateFlow<Map<String, DownloadRecord>> = downloadManager.downloads
 
     init {
-        refreshAll(initial = true)
+        refreshAll(initial = initialVideos.isEmpty())
     }
 
     fun refreshAll(initial: Boolean = false) {
@@ -95,13 +101,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 }
+                val finalFolders = mergedMap.values.sortedBy { f -> f.name.lowercase() }
+                store.cacheVideos(videos)
+                store.cacheFolders(finalFolders)
 
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
                         health = health,
-                        folders = mergedMap.values.sortedBy { f -> f.name.lowercase() },
+                        folders = finalFolders,
                         videos = videos,
                         error = null
                     )

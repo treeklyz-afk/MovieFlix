@@ -261,7 +261,7 @@ fun HomeScreen(
                         item {
                             SectionHeader(
                                 title = "🎬 Latest Videos",
-                                actionText = "Channels >",
+                                actionText = "See All >",
                                 onAction = onOpenChannels
                             )
                             Spacer(Modifier.height(10.dp))
@@ -354,7 +354,7 @@ private fun HeroCarousel(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(210.dp)
+                    .height(194.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .border(1.dp, AppColors.Border, RoundedCornerShape(18.dp))
                     .clickable { onOpenDetail(video) }
@@ -379,7 +379,7 @@ private fun HeroCarousel(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
                             )
                         )
                 )
@@ -388,12 +388,12 @@ private fun HeroCarousel(
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(14.dp),
+                        .padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     MetaBadge(
                         text = video.channelName,
-                        bg = AppColors.Primary.copy(alpha = 0.85f),
+                        bg = AppColors.Primary.copy(alpha = 0.88f),
                         fg = Color.White
                     )
                     MetaBadge(
@@ -416,17 +416,20 @@ private fun HeroCarousel(
                         Text(
                             text = video.displayTitle,
                             color = Color.White,
-                            fontSize = 21.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            lineHeight = 24.sp
+                            lineHeight = 22.sp
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(3.dp))
                         Text(
-                            text = "${video.uploadYear} · ${video.formattedSize} · HD Stream",
+                            text = "${video.formattedSize} · ${video.extensionBadge} · HD",
                             color = AppColors.TextSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -437,12 +440,19 @@ private fun HeroCarousel(
                                 Brush.horizontalGradient(listOf(AppColors.Primary, AppColors.PrimaryBright))
                             )
                             .clickable { onPlayNow(video) }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("WATCH NOW", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
-                        Spacer(Modifier.width(3.dp))
-                        Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Text(
+                            "WATCH NOW",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(15.dp))
                     }
                 }
             }

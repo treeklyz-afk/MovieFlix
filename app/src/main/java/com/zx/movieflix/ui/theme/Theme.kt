@@ -3,7 +3,10 @@ package com.zx.movieflix.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 object AppColors {
     val Bg = Color(0xFF090714)
@@ -58,8 +61,17 @@ private val MovieFlixDarkScheme = darkColorScheme(
 
 @Composable
 fun MovieFlixTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = MovieFlixDarkScheme,
-        content = content
+    // Clamp system font scaling so dense media cards, badges, and bottom nav
+    // stay crisp and responsive on every phone screen width & font setting.
+    val currentDensity = LocalDensity.current
+    val clampedDensity = Density(
+        density = currentDensity.density,
+        fontScale = currentDensity.fontScale.coerceIn(0.88f, 1.08f)
     )
+    CompositionLocalProvider(LocalDensity provides clampedDensity) {
+        MaterialTheme(
+            colorScheme = MovieFlixDarkScheme,
+            content = content
+        )
+    }
 }
