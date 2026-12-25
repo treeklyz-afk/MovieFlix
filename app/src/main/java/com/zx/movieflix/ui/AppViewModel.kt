@@ -304,6 +304,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startDownload(video: VideoItem, silent: Boolean = false) {
+        if (video.shouldUseWebPlayer) {
+            if (!silent) _uiState.update { it.copy(message = "This video streams directly in Smart Web Player") }
+            return
+        }
         val wifiOnly = _uiState.value.settings.wifiOnlyDownloads
         val started = downloadManager.startOrResume(video, wifiOnly = wifiOnly)
         if (!started) {

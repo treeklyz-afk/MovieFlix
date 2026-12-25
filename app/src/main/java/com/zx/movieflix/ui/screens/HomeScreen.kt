@@ -228,7 +228,7 @@ fun HomeScreen(
                         }
                     }
 
-                    // Cloudflare-published Sponsored Banner Ad (when enabled)
+                    // Remote-published Sponsored Banner Ad (when enabled)
                     val bannerAd = state.activeBannerAds.firstOrNull()
                     if (bannerAd != null) {
                         item {

@@ -22,20 +22,35 @@ data class VideoItem(
     val isAdult: Boolean = false,
     val isWebVideo: Boolean = false
 ) {
+    val isDirectMediaUrl: Boolean
+        get() {
+            val url = streamUrl.trim()
+            if (url.startsWith("file:") || url.startsWith("content:")) return true
+            val lower = url.lowercase(Locale.US)
+            val base = lower.substringBefore("?").substringBefore("#")
+            if (base.contains("/stream/") || base.contains("/stream-e2/") || base.contains("/video/upload/")) {
+                return true
+            }
+            return Regex("\\.(mp4|m4v|m3u8|mpd|mkv|webm|mov|avi|3gp|flv|ts|ogv|wmv)$").containsMatchIn(base)
+        }
+
     val shouldUseWebPlayer: Boolean
         get() {
-            if (isWebVideo) return true
             val url = streamUrl.trim()
+            if (url.isBlank()) return false
             if (url.startsWith("file:") || url.startsWith("content:")) return false
-            val base = url.substringBefore("?").substringBefore("#").lowercase(Locale.US)
-            if (base.endsWith(".mp4") || base.endsWith(".m3u8") || base.endsWith(".mpd") ||
-                base.endsWith(".mkv") || base.endsWith(".webm") || base.endsWith(".mov") ||
-                base.endsWith(".avi") || base.endsWith(".3gp") || base.endsWith(".ts") ||
-                base.contains("/stream/") || base.contains("/stream-e2/")
-            ) return false
-            return base.endsWith(".html") || base.endsWith(".htm") || base.endsWith(".php") ||
-                base.contains("/embed") || base.contains("/embedframe") || base.contains("/player/") ||
-                contentType.equals("text/html", ignoreCase = true)
+            val lower = url.lowercase(Locale.US)
+            if (!lower.startsWith("http://") && !lower.startsWith("https://")) return false
+            // Always prefer native ExoPlayer for explicit direct video streams
+            if (isDirectMediaUrl) return false
+            if (isWebVideo) return true
+            if (contentType.equals("text/html", ignoreCase = true)) return true
+            val base = lower.substringBefore("?").substringBefore("#")
+            if (Regex("\\.(html|htm|shtml|xhtml|php|asp|aspx|jsp)$").containsMatchIn(base)) return true
+            if (Regex("(/play/|/play$|/embed|/embedframe|/player|/watch|/iframe|/video/|/e/|/v/|/f/|/d/|/mirror/)").containsMatchIn(base)) return true
+            if (Regex("[?&](d|id|v|url|src|play|embed|stream|server)=").containsMatchIn(lower)) return true
+            // Any other http(s) page URL without a direct video extension opens safely in the smart WebView player
+            return true
         }
 
     val parsedEpisode: Int?

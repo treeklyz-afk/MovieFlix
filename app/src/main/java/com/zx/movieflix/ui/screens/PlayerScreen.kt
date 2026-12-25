@@ -44,8 +44,10 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
@@ -62,6 +64,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -85,6 +88,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,6 +97,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -133,7 +138,8 @@ fun PlayerScreen(
     onShare: (VideoItem) -> Unit,
     onSaveProgress: (String, Long, Long) -> Unit,
     onSaveSpeed: (Float) -> Unit,
-    onOpenRelated: (VideoItem) -> Unit
+    onOpenRelated: (VideoItem) -> Unit,
+    onOpenInWebPlayer: ((VideoItem) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -143,6 +149,7 @@ fun PlayerScreen(
     var showControls by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(true) }
     var isBuffering by remember { mutableStateOf(true) }
+    var playerError by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(settings.startMuted) }
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -153,6 +160,7 @@ fun PlayerScreen(
     var speedMenuOpen by remember { mutableStateOf(false) }
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var autoDownloadedNext by remember(video.key) { mutableStateOf(false) }
+    val isRemoteStream = playbackUri.startsWith("http://", true) || playbackUri.startsWith("https://", true)
 
     val exoPlayer = remember(playbackUri, settings.enableVideoCache) {
         val mediaSourceFactory = DefaultMediaSourceFactory(
@@ -238,11 +246,16 @@ fun PlayerScreen(
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
+                    playerError = false
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
                 } else if (state == Player.STATE_ENDED && settings.autoPlayNext && !settings.loopVideo && nextEpisode != null) {
                     onSaveProgress(video.key, exoPlayer.duration, exoPlayer.duration)
                     onOpenRelated(nextEpisode)
                 }
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                isBuffering = false
+                playerError = true
             }
         }
         exoPlayer.addListener(listener)
@@ -334,11 +347,62 @@ fun PlayerScreen(
                     }
             )
 
-            if (isBuffering) {
+            if (isBuffering && !playerError) {
                 CircularProgressIndicator(
                     color = AppColors.PrimaryBright,
                     modifier = Modifier.align(Alignment.Center)
                 )
+            }
+
+            if (playerError) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xEE050507))
+                        .padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Stream couldn't play in native mode",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (isRemoteStream && onOpenInWebPlayer != null) {
+                                Button(
+                                    onClick = { onOpenInWebPlayer(video) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Language, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Open Web Player", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    playerError = false
+                                    isBuffering = true
+                                    exoPlayer.prepare()
+                                    exoPlayer.play()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Refresh, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Retry", color = Color.White, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
             }
 
             seekFeedback?.let { label ->
@@ -354,7 +418,7 @@ fun PlayerScreen(
             }
 
             androidx.compose.animation.AnimatedVisibility(
-                visible = showControls,
+                visible = showControls && !playerError,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.fillMaxSize()
@@ -373,7 +437,17 @@ fun PlayerScreen(
                         }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (isRemoteStream && onOpenInWebPlayer != null) {
+                                IconButton(onClick = { onOpenInWebPlayer(video) }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Language,
+                                        contentDescription = "Switch to Web Player",
+                                        tint = AppColors.GoldSoft,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
                             IconButton(onClick = { isMuted = !isMuted }) {
                                 Icon(
                                     imageVector = if (isMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
@@ -551,20 +625,20 @@ fun PlayerScreen(
                     )
                     Spacer(Modifier.height(14.dp))
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PlayerPillButton(
                             icon = if (isLiked) Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
                             label = "Like",
                             active = isLiked,
                             onClick = { onToggleLike(video) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.92f)
                         )
                         PlayerPillButton(
                             icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             label = "Save",
                             active = isFavorite,
                             onClick = { onToggleFavorite(video) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.92f)
                         )
                         PlayerPillButton(
                             icon = if (isDownloaded) Icons.Rounded.CheckCircle else Icons.Rounded.Download,
@@ -576,14 +650,14 @@ fun PlayerScreen(
                             active = isDownloaded,
                             activeColor = AppColors.Green,
                             onClick = { onDownload(video, false) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1.24f)
                         )
                         PlayerPillButton(
                             icon = Icons.Rounded.Share,
                             label = "Share",
                             active = false,
                             onClick = { onShare(video) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.92f)
                         )
                     }
 

@@ -126,7 +126,10 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
 
     val playVideo: (VideoItem) -> Unit = { video ->
         vm.selectVideo(video)
-        navController.navigate("player")
+        val offlinePath = vm.playbackUriFor(video)
+        val isLocalOffline = offlinePath.startsWith("file:") || offlinePath.startsWith("content:")
+        val target = if (!isLocalOffline && video.shouldUseWebPlayer) "web_player" else "player"
+        navController.navigate(target)
     }
 
     val openChannel: (com.zx.movieflix.data.ChannelFolder) -> Unit = { folder ->
@@ -142,8 +145,29 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
         Box(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
-                startDestination = "home"
+                startDestination = "splash"
             ) {
+                composable("splash") {
+                    SplashScreen(
+                        onFinish = {
+                            val nextRoute = if (state.onboardingDone) "home" else "onboarding"
+                            navController.navigate(nextRoute) {
+                                popUpTo("splash") { inclusive = true }
+                            }
+                        }
+                    )
+                }
+
+                composable("onboarding") {
+                    OnboardingScreen(
+                        onComplete = {
+                            vm.completeOnboarding()
+                            navController.navigate("home") {
+                                popUpTo("onboarding") { inclusive = true }
+                            }
+                        }
+                    )
+                }
                 composable("home") {
                     HomeScreen(
                         state = state,
@@ -348,8 +372,16 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             onSaveSpeed = { spd -> vm.savePlaybackSpeed(spd) },
                             onOpenRelated = { item ->
                                 vm.selectVideo(item)
-                                val target = if (item.shouldUseWebPlayer) "web_player" else "player"
+                                val offlinePath = vm.playbackUriFor(item)
+                                val isLocalOffline = offlinePath.startsWith("file:") || offlinePath.startsWith("content:")
+                                val target = if (!isLocalOffline && item.shouldUseWebPlayer) "web_player" else "player"
                                 navController.navigate(target) {
+                                    popUpTo("player") { inclusive = true }
+                                }
+                            },
+                            onOpenInWebPlayer = { item ->
+                                vm.selectVideo(item)
+                                navController.navigate("web_player") {
                                     popUpTo("player") { inclusive = true }
                                 }
                             }
@@ -360,9 +392,25 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                 composable("web_player") {
                     val video = state.selectedVideo
                     if (video != null) {
+                        val nextEp = vm.nextEpisodeOf(video)
                         WebVideoPlayerScreen(
                             video = video,
                             settings = state.settings,
+                            nextEpisode = nextEp,
+                            isLiked = state.likes.contains(video.key),
+                            isFavorite = state.favorites.contains(video.key),
+                            onToggleLike = { vm.toggleLike(it) },
+                            onToggleFavorite = { vm.toggleFavorite(it) },
+                            onShare = { vm.shareVideo(context, it) },
+                            onOpenNext = { item ->
+                                vm.selectVideo(item)
+                                val offlinePath = vm.playbackUriFor(item)
+                                val isLocalOffline = offlinePath.startsWith("file:") || offlinePath.startsWith("content:")
+                                val target = if (!isLocalOffline && item.shouldUseWebPlayer) "web_player" else "player"
+                                navController.navigate(target) {
+                                    popUpTo("web_player") { inclusive = true }
+                                }
+                            },
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -428,7 +476,7 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
             )
         }
 
-        // Live Cloudflare-Published Popup Ad (shown at most once per session)
+        // Live Remote-Published Popup Ad (shown at most once per session)
         if (state.activeBroadcast == null) {
             state.popupAd?.let { ad ->
                 PopupAdDialog(
