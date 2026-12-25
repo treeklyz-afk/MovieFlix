@@ -1,0 +1,141 @@
+package com.zx.movieflix.data
+
+import com.google.gson.annotations.SerializedName
+import java.util.Locale
+
+data class VideoItem(
+    val id: String = "",
+    val key: String = "",
+    val name: String = "",
+    val title: String = "",
+    val folder: String = "",
+    val size: Long = 0L,
+    val contentType: String = "video/mp4",
+    val isVideo: Boolean = true,
+    val uploaded: String? = null,
+    val etag: String? = null,
+    val streamUrl: String = "",
+    val downloadUrl: String = ""
+) {
+    val displayTitle: String
+        get() {
+            val raw = title.ifBlank { name }.substringBeforeLast(".")
+            return raw.replace("_", " ").replace("-", " ").replace(Regex("\\s+"), " ").trim()
+                .ifBlank { name }
+        }
+
+    val channelName: String
+        get() = folder.substringAfterLast("/").ifBlank { "General" }
+
+    val extensionBadge: String
+        get() = name.substringAfterLast(".", "MP4").uppercase(Locale.US).take(4)
+
+    val formattedSize: String
+        get() = formatBytes(size)
+
+    val uploadYear: String
+        get() = uploaded?.take(4)?.takeIf { it.all { ch -> ch.isDigit() } } ?: "2026"
+}
+
+data class ChannelFolder(
+    val path: String = "",
+    val name: String = "",
+    val parent: String = "",
+    val apiUrl: String = "",
+    val videosUrl: String = ""
+)
+
+data class VideosResponse(
+    val ok: Boolean = false,
+    val folder: String = "",
+    val count: Int = 0,
+    val videos: List<VideoItem> = emptyList(),
+    val error: String? = null
+)
+
+data class FoldersResponse(
+    val ok: Boolean = false,
+    val count: Int = 0,
+    val folders: List<ChannelFolder> = emptyList(),
+    val error: String? = null
+)
+
+data class BrowseResponse(
+    val ok: Boolean = false,
+    val folder: String = "",
+    val folders: List<ChannelFolder> = emptyList(),
+    val videos: List<VideoItem> = emptyList(),
+    val files: List<VideoItem> = emptyList(),
+    val error: String? = null
+)
+
+data class HealthResponse(
+    val ok: Boolean = false,
+    val service: String = "",
+    val configured: Boolean = false,
+    val connected: Boolean = false,
+    val bucket: String? = null,
+    val region: String? = null,
+    val endpoint: String? = null,
+    val authProtected: Boolean = false,
+    val error: String? = null
+)
+
+enum class DownloadStatus {
+    @SerializedName("downloading") DOWNLOADING,
+    @SerializedName("paused") PAUSED,
+    @SerializedName("completed") COMPLETED,
+    @SerializedName("failed") FAILED
+}
+
+data class DownloadRecord(
+    val key: String,
+    val title: String,
+    val channel: String,
+    val streamUrl: String,
+    val localPath: String,
+    val totalBytes: Long = 0L,
+    val downloadedBytes: Long = 0L,
+    val status: DownloadStatus = DownloadStatus.DOWNLOADING,
+    val errorMessage: String? = null,
+    val updatedAt: Long = System.currentTimeMillis()
+) {
+    val progress: Float
+        get() = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
+
+    val progressPercent: Int
+        get() = (progress * 100f).toInt().coerceIn(0, 100)
+}
+
+data class WatchProgress(
+    val key: String,
+    val positionMs: Long,
+    val durationMs: Long,
+    val updatedAt: Long = System.currentTimeMillis()
+) {
+    val fraction: Float
+        get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+}
+
+fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 B"
+    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var idx = 0
+    while (value >= 1024.0 && idx < units.lastIndex) {
+        value /= 1024.0
+        idx++
+    }
+    return if (idx == 0) "${value.toInt()} B"
+    else String.format(Locale.US, "%.1f %s", value, units[idx])
+}
+
+fun formatDuration(ms: Long): String {
+    if (ms <= 0L) return "0:00"
+    val totalSec = ms / 1000L
+    val h = totalSec / 3600L
+    val m = (totalSec % 3600L) / 60L
+    val s = totalSec % 60L
+    return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+    else String.format(Locale.US, "%d:%02d", m, s)
+}
