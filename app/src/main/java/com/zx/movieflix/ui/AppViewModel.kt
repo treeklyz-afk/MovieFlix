@@ -5,15 +5,17 @@ import android.content.Context
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.zx.movieflix.BuildConfig
 import com.zx.movieflix.data.ApiClient
 import com.zx.movieflix.data.ChannelFolder
 import com.zx.movieflix.data.DownloadRecord
-import com.zx.movieflix.data.HealthResponse
 import com.zx.movieflix.data.LocalStore
+import com.zx.movieflix.data.PlayerCache
 import com.zx.movieflix.data.VideoDownloadManager
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.data.VideoThumbLoader
 import com.zx.movieflix.data.WatchProgress
+import com.zx.movieflix.data.sortedSerially
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,11 +24,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AppUiState(
-    val apiBaseUrl: String = "",
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val error: String? = null,
-    val health: HealthResponse? = null,
     val videos: List<VideoItem> = emptyList(),
     val folders: List<ChannelFolder> = emptyList(),
     val favorites: Set<String> = emptySet(),
@@ -37,24 +37,21 @@ data class AppUiState(
     val selectedVideo: VideoItem? = null,
     val message: String? = null,
 ) {
-    val videosByChannel: Map<String, List<VideoItem>>
-        get() = videos.groupBy { it.channelName }
-
     fun findVideoByKey(key: String): VideoItem? = videos.firstOrNull { it.key == key }
 }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     val store = LocalStore(application)
-    val apiClient = ApiClient(store.getApiBaseUrl())
+    // Runs silently in the background — never exposed anywhere in the UI.
+    private val apiClient = ApiClient(application, BuildConfig.DEFAULT_API_BASE_URL)
     val downloadManager = VideoDownloadManager(application, store)
     val thumbLoader = VideoThumbLoader(application)
 
-    private val initialVideos = store.getCachedVideos()
+    private val initialVideos = store.getCachedVideos().sortedSerially()
     private val initialFolders = store.getCachedFolders()
 
     private val _uiState = MutableStateFlow(
         AppUiState(
-            apiBaseUrl = store.getApiBaseUrl(),
             isLoading = initialVideos.isEmpty(),
             videos = initialVideos,
             folders = initialFolders,
@@ -81,15 +78,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             try {
-                val healthDeferred = async { runCatching { apiClient.fetchHealth() }.getOrNull() }
                 val foldersDeferred = async { apiClient.fetchFolders() }
                 val videosDeferred = async { apiClient.fetchVideos() }
 
-                val health = healthDeferred.await()
                 val folders = foldersDeferred.await()
-                val videos = videosDeferred.await()
+                val videos = videosDeferred.await().sortedSerially()
 
-                // Merge any folder paths present on videos in case a folder has no .folder marker
                 val mergedMap = LinkedHashMap<String, ChannelFolder>()
                 folders.forEach { mergedMap[it.path] = it }
                 videos.forEach { v ->
@@ -109,34 +103,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        health = health,
                         folders = finalFolders,
                         videos = videos,
                         error = null
                     )
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        error = e.message ?: "Failed to connect to Cloudflare backend"
+                        error = "Unable to connect. Please check your internet connection."
                     )
                 }
             }
         }
-    }
-
-    fun updateApiBaseUrl(newUrl: String) {
-        val clean = newUrl.trim().trimEnd('/')
-        if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
-            _uiState.update { it.copy(message = "URL https:// se start hona chahiye") }
-            return
-        }
-        store.setApiBaseUrl(clean)
-        apiClient.updateBaseUrl(clean)
-        _uiState.update { it.copy(apiBaseUrl = clean, message = "Backend URL updated!") }
-        refreshAll(initial = true)
     }
 
     fun toggleFavorite(video: VideoItem) {
@@ -150,7 +131,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 favorites = current,
-                message = if (added) "Saved to Favorites" else "Removed from Favorites"
+                message = if (added) "Saved to Library" else "Removed from Library"
             )
         }
     }
@@ -166,7 +147,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 likes = current,
-                message = if (added) "Liked video" else "Like removed"
+                message = if (added) "Liked" else "Like removed"
             )
         }
     }
@@ -192,7 +173,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startDownload(video: VideoItem) {
         downloadManager.startOrResume(video)
-        _uiState.update { it.copy(message = "Downloading: ${video.displayTitle}") }
+        _uiState.update { it.copy(message = "Downloading ${video.displayTitle}") }
     }
 
     fun pauseDownload(key: String) = downloadManager.pause(key)
@@ -207,19 +188,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(message = "All downloads cleared") }
     }
 
-    fun clearThumbCache() {
+    fun clearAllCaches() {
         thumbLoader.clearCache()
-        _uiState.update { it.copy(message = "Thumbnail cache cleared") }
+        PlayerCache.clearCache(getApplication())
+        _uiState.update { it.copy(message = "Cache cleared") }
     }
 
     fun shareVideo(context: Context, video: VideoItem) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, video.displayTitle)
-            putExtra(Intent.EXTRA_TEXT, "${video.displayTitle}\nWatch now: ${video.streamUrl}")
+            putExtra(Intent.EXTRA_SUBJECT, "${video.channelName} - ${video.displayTitle}")
+            putExtra(Intent.EXTRA_TEXT, "Watch ${video.channelName} — ${video.displayTitle} on MovieFlix!")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Share Video"))
+        context.startActivity(Intent.createChooser(intent, "Share Episode"))
     }
 
     fun showMessage(msg: String) {
@@ -235,19 +217,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return local?.toURI()?.toString() ?: video.streamUrl
     }
 
-    fun isDownloaded(key: String): Boolean = downloadManager.getLocalFileIfCompleted(key) != null
-
-    fun relatedVideos(video: VideoItem): List<VideoItem> {
-        val all = _uiState.value.videos
-        val sameFolder = all.filter { it.folder == video.folder && it.key != video.key }
-        if (sameFolder.size >= 3) return sameFolder
-        val others = all.filter { it.folder != video.folder && it.key != video.key }
-        return (sameFolder + others).take(12)
-    }
-
     fun videosInChannel(channel: ChannelFolder): List<VideoItem> =
         _uiState.value.videos.filter {
             it.folder.equals(channel.path, ignoreCase = true) ||
                 it.folder.startsWith("${channel.path}/", ignoreCase = true)
-        }
+        }.sortedSerially()
+
+    fun relatedVideos(video: VideoItem): List<VideoItem> {
+        val sameFolder = _uiState.value.videos
+            .filter { it.folder == video.folder && it.key != video.key }
+            .sortedSerially()
+        if (sameFolder.isNotEmpty()) return sameFolder
+        return _uiState.value.videos.filter { it.key != video.key }.take(12)
+    }
+
+    fun nextEpisodeOf(video: VideoItem): VideoItem? {
+        val channelEpisodes = _uiState.value.videos
+            .filter { it.folder == video.folder }
+            .sortedSerially()
+        val idx = channelEpisodes.indexOfFirst { it.key == video.key }
+        return if (idx != -1 && idx + 1 < channelEpisodes.size) channelEpisodes[idx + 1] else null
+    }
 }

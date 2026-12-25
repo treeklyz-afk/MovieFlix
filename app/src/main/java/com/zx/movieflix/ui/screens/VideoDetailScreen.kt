@@ -1,7 +1,7 @@
 package com.zx.movieflix.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -55,10 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,10 +84,8 @@ fun VideoDetailScreen(
     onDownload: (VideoItem) -> Unit,
     onToggleFavorite: (VideoItem) -> Unit,
     onShare: (VideoItem) -> Unit,
-    onCopyToast: () -> Unit,
     onOpenRelated: (VideoItem) -> Unit
 ) {
-    val clipboard = LocalClipboardManager.current
     var expanded by remember { mutableStateOf(false) }
     val isCompleted = download?.status == DownloadStatus.COMPLETED
     val isDownloading = download?.status == DownloadStatus.DOWNLOADING
@@ -103,11 +97,10 @@ fun VideoDetailScreen(
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
     ) {
-        // Large Hero Backdrop (matches Pushpa 2 detail screen!)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(310.dp)
+                .height(300.dp)
         ) {
             VideoThumbnailBox(
                 video = video,
@@ -133,7 +126,6 @@ fun VideoDetailScreen(
                         )
                     )
             )
-            // Top bar buttons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -160,32 +152,30 @@ fun VideoDetailScreen(
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        contentDescription = "Bookmark",
+                        contentDescription = "Save",
                         tint = if (isFavorite) AppColors.PrimaryLight else Color.White
                     )
                 }
             }
         }
 
-        // Content Body
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Text(
-                text = video.displayTitle,
+                text = "${video.channelName} — ${video.displayTitle}",
                 color = AppColors.TextPrimary,
-                fontSize = 24.sp,
+                fontSize = 23.sp,
                 fontWeight = FontWeight.ExtraBold,
-                lineHeight = 29.sp
+                lineHeight = 28.sp
             )
             Spacer(Modifier.height(10.dp))
 
-            // Rating / Year / Badges Row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(Icons.Rounded.Star, null, tint = AppColors.GoldSoft, modifier = Modifier.size(16.dp))
                 Text(
-                    text = "HD Stream · ${video.uploadYear} · ${video.formattedSize}",
+                    text = "HD · ${video.uploadYear} · ${video.formattedSize}",
                     color = AppColors.TextSecondary,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium
@@ -198,28 +188,27 @@ fun VideoDetailScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Channel & Codec Chips
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MetaBadge(text = "Channel: ${video.channelName}", bg = AppColors.Primary.copy(alpha = 0.2f), fg = AppColors.PrimaryLight)
-                MetaBadge(text = "Range 206 Seek", bg = AppColors.Surface, fg = AppColors.TextSecondary)
-                MetaBadge(text = "Cloudflare + B2", bg = AppColors.Surface, fg = AppColors.TextSecondary)
+                MetaBadge(text = video.channelName, bg = AppColors.Primary.copy(alpha = 0.2f), fg = AppColors.PrimaryLight)
+                video.parsedEpisode?.let { ep ->
+                    MetaBadge(text = "Episode $ep", bg = AppColors.Surface, fg = AppColors.TextPrimary)
+                }
+                MetaBadge(text = "Fast HD Stream", bg = AppColors.Surface, fg = AppColors.TextSecondary)
             }
 
             Spacer(Modifier.height(14.dp))
 
-            // Description / Info with Read More
             val summaryText = if (expanded) {
-                "Streaming directly from your private Backblaze B2 bucket via Cloudflare Workers edge proxy.\n\n" +
-                    "• File: ${video.name}\n" +
-                    "• Channel Path: ${video.folder.ifBlank { "Root" }}\n" +
-                    "• Format: ${video.contentType}\n" +
-                    "• Size: ${video.formattedSize}\n" +
-                    "• Uploaded: ${video.uploaded ?: "N/A"}"
+                "Watch ${video.displayTitle} from ${video.channelName} in smooth HD quality with instant seeking and offline download support.\n\n" +
+                    "• Channel: ${video.channelName}\n" +
+                    "• Episode: ${video.displayTitle}\n" +
+                    "• Quality: HD (${video.extensionBadge})\n" +
+                    "• Size: ${video.formattedSize}"
             } else {
-                "High-speed streaming directly from your Cloudflare + Backblaze B2 video hub inside the ${video.channelName} channel."
+                "Watch ${video.displayTitle} from ${video.channelName} in smooth HD quality with fast streaming and offline playback."
             }
             Text(
                 text = summaryText,
@@ -249,7 +238,6 @@ fun VideoDetailScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // Primary Watch Now + Download Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -258,32 +246,25 @@ fun VideoDetailScreen(
                     onClick = { onWatchNow(video) },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
+                    modifier = Modifier.weight(1f).height(48.dp)
                 ) {
                     Icon(Icons.Rounded.PlayArrow, null, tint = Color.White)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     val label = when {
                         watchProgress != null && watchProgress.fraction in 0.03f..0.95f ->
                             "Resume ${formatDuration(watchProgress.positionMs)}"
                         isCompleted -> "Play Offline"
                         else -> "Watch Now"
                     }
-                    Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                    Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1, softWrap = false)
                 }
 
                 OutlinedButton(
                     onClick = { onDownload(video) },
                     enabled = !isDownloading,
                     shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (isCompleted) AppColors.Green else AppColors.Border
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
+                    border = BorderStroke(1.dp, if (isCompleted) AppColors.Green else AppColors.Border),
+                    modifier = Modifier.weight(1f).height(48.dp)
                 ) {
                     Icon(
                         imageVector = if (isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Download,
@@ -291,7 +272,7 @@ fun VideoDetailScreen(
                         tint = if (isCompleted) AppColors.Green else Color.White,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = when {
                             isCompleted -> "Downloaded"
@@ -300,43 +281,31 @@ fun VideoDetailScreen(
                         },
                         color = if (isCompleted) AppColors.Green else Color.White,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        fontSize = 13.5.sp,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Secondary action icons row (Share, Favorite, Copy URL)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                DetailIconAction(
-                    icon = Icons.Rounded.Share,
-                    label = "Share",
-                    onClick = { onShare(video) }
-                )
+                DetailIconAction(Icons.Rounded.Share, "Share") { onShare(video) }
                 DetailIconAction(
                     icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    label = if (isFavorite) "Saved" else "Favorite",
-                    tint = if (isFavorite) AppColors.PrimaryLight else AppColors.TextPrimary,
-                    onClick = { onToggleFavorite(video) }
-                )
-                DetailIconAction(
-                    icon = Icons.Rounded.ContentCopy,
-                    label = "Copy URL",
-                    onClick = {
-                        clipboard.setText(AnnotatedString(video.streamUrl))
-                        onCopyToast()
-                    }
-                )
+                    label = if (isFavorite) "Saved" else "Save",
+                    tint = if (isFavorite) AppColors.PrimaryLight else AppColors.TextPrimary
+                ) { onToggleFavorite(video) }
             }
         }
 
         if (related.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
-            SectionHeader(title = "More Like This", actionText = null)
+            SectionHeader(title = "More Episodes", actionText = null)
             Spacer(Modifier.height(10.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -347,7 +316,7 @@ fun VideoDetailScreen(
                         video = item,
                         thumbLoader = thumbLoader,
                         onClick = { onOpenRelated(item) },
-                        modifier = Modifier.width(126.dp)
+                        modifier = Modifier.width(124.dp)
                     )
                 }
             }
@@ -368,7 +337,7 @@ private fun DetailIconAction(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))

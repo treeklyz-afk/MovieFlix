@@ -14,9 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,9 +23,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.ui.AppViewModel
-import com.zx.movieflix.ui.components.BackendSettingsDialog
 import com.zx.movieflix.ui.components.BottomTab
 import com.zx.movieflix.ui.components.MovieFlixBottomBar
+import com.zx.movieflix.ui.screens.AboutScreen
 import com.zx.movieflix.ui.screens.ChannelDetailScreen
 import com.zx.movieflix.ui.screens.ChannelsScreen
 import com.zx.movieflix.ui.screens.DownloadsScreen
@@ -60,8 +57,6 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
     val context = LocalContext.current
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-
-    var showSettings by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.message) {
         state.message?.let { msg ->
@@ -119,10 +114,9 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                 composable("home") {
                     HomeScreen(
                         state = state,
-                        downloads = downloads,
                         thumbLoader = vm.thumbLoader,
                         onRefresh = { vm.refreshAll() },
-                        onOpenSettings = { showSettings = true },
+                        onOpenSearch = { navController.navigate("search") },
                         onOpenChannels = {
                             navController.navigate("channels") {
                                 popUpTo("home") { saveState = true }
@@ -157,7 +151,9 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             thumbLoader = vm.thumbLoader,
                             onBack = { navController.popBackStack() },
                             onRefresh = { vm.refreshAll() },
-                            onOpenVideo = openVideoDetail
+                            onOpenVideo = openVideoDetail,
+                            onPlayNow = playVideo,
+                            onDownload = { vm.startDownload(it) }
                         )
                     }
                 }
@@ -186,7 +182,6 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                 composable("downloads") {
                     DownloadsScreen(
                         downloads = downloads,
-                        health = state.health,
                         thumbLoader = vm.thumbLoader,
                         onBack = { navController.popBackStack() },
                         onPlayOffline = { rec ->
@@ -215,8 +210,14 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             vm.startDownload(video)
                         },
                         onDelete = { vm.deleteDownload(it) },
-                        onClearAll = { vm.clearAllDownloads() },
-                        onOpenSettings = { showSettings = true }
+                        onClearAll = { vm.clearAllDownloads() }
+                    )
+                }
+
+                composable("about") {
+                    AboutScreen(
+                        onClearCache = { vm.clearAllCaches() },
+                        onShowMessage = { vm.showMessage(it) }
                     )
                 }
 
@@ -235,7 +236,6 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             onDownload = { vm.startDownload(it) },
                             onToggleFavorite = { vm.toggleFavorite(it) },
                             onShare = { vm.shareVideo(context, it) },
-                            onCopyToast = { vm.showMessage("Stream URL copied!") },
                             onOpenRelated = { item ->
                                 vm.selectVideo(item)
                                 navController.navigate("detail") {
@@ -256,6 +256,7 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             video = video,
                             playbackUri = vm.playbackUriFor(video),
                             startPositionMs = savedPos,
+                            nextEpisode = vm.nextEpisodeOf(video),
                             isLiked = state.likes.contains(video.key),
                             isFavorite = state.favorites.contains(video.key),
                             download = downloads[video.key],
@@ -278,15 +279,5 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                 }
             }
         }
-    }
-
-    if (showSettings) {
-        BackendSettingsDialog(
-            currentUrl = state.apiBaseUrl,
-            health = state.health,
-            onDismiss = { showSettings = false },
-            onSaveUrl = { vm.updateApiBaseUrl(it) },
-            onClearThumbs = { vm.clearThumbCache() }
-        )
     }
 }

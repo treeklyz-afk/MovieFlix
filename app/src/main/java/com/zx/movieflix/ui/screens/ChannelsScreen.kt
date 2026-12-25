@@ -118,7 +118,7 @@ fun ChannelsScreen(
         if (filteredFolders.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Koi Channel folder nahi mila. Backend dashboard me folder banayein!",
+                    "No channels available right now.",
                     color = AppColors.TextSecondary,
                     fontSize = 13.5.sp,
                     modifier = Modifier.padding(24.dp)

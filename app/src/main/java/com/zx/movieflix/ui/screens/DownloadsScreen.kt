@@ -25,11 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zx.movieflix.data.DownloadRecord
 import com.zx.movieflix.data.DownloadStatus
-import com.zx.movieflix.data.HealthResponse
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.data.VideoThumbLoader
 import com.zx.movieflix.data.formatBytes
@@ -60,15 +59,13 @@ import com.zx.movieflix.ui.theme.AppColors
 @Composable
 fun DownloadsScreen(
     downloads: Map<String, DownloadRecord>,
-    health: HealthResponse?,
     thumbLoader: VideoThumbLoader,
     onBack: () -> Unit,
     onPlayOffline: (DownloadRecord) -> Unit,
     onPause: (String) -> Unit,
     onResume: (DownloadRecord) -> Unit,
     onDelete: (String) -> Unit,
-    onClearAll: () -> Unit,
-    onOpenSettings: () -> Unit
+    onClearAll: () -> Unit
 ) {
     var filter by remember { mutableStateOf("All") }
 
@@ -99,7 +96,6 @@ fun DownloadsScreen(
             .background(AppColors.Bg)
             .statusBarsPadding()
     ) {
-        // Header (Matches Reference Screen 6)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -120,7 +116,6 @@ fun DownloadsScreen(
             }
         }
 
-        // Filter Chips
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -139,7 +134,9 @@ fun DownloadsScreen(
                         text = tab,
                         color = if (active) Color.White else AppColors.TextSecondary,
                         fontSize = 13.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -153,13 +150,11 @@ fun DownloadsScreen(
             if (items.isEmpty()) {
                 item {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            "Abhi koi downloaded video nahi hai. Kisi video par Download tap karein!",
+                            "No downloaded episodes yet.",
                             color = AppColors.TextSecondary,
                             fontSize = 13.5.sp
                         )
@@ -181,9 +176,7 @@ fun DownloadsScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .background(AppColors.Surface)
                             .border(1.dp, AppColors.Border, RoundedCornerShape(14.dp))
-                            .clickable {
-                                if (rec.status == DownloadStatus.COMPLETED) onPlayOffline(rec)
-                            }
+                            .clickable { if (rec.status == DownloadStatus.COMPLETED) onPlayOffline(rec) }
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -192,10 +185,7 @@ fun DownloadsScreen(
                             thumbLoader = thumbLoader,
                             localPath = if (rec.status == DownloadStatus.COMPLETED) rec.localPath else null,
                             showTitleOverlay = false,
-                            modifier = Modifier
-                                .width(84.dp)
-                                .height(58.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                            modifier = Modifier.width(84.dp).height(56.dp).clip(RoundedCornerShape(10.dp))
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -218,15 +208,12 @@ fun DownloadsScreen(
                                     progress = { if (rec.status == DownloadStatus.COMPLETED) 1f else rec.progress },
                                     color = if (rec.status == DownloadStatus.COMPLETED) AppColors.Green else AppColors.PrimaryBright,
                                     trackColor = AppColors.SurfaceSoft,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(99.dp))
+                                    modifier = Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(99.dp))
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = when (rec.status) {
-                                        DownloadStatus.COMPLETED -> "Completed"
+                                        DownloadStatus.COMPLETED -> "Done"
                                         DownloadStatus.PAUSED -> "Paused"
                                         DownloadStatus.FAILED -> "Retry"
                                         DownloadStatus.DOWNLOADING -> "${rec.progressPercent}%"
@@ -274,7 +261,6 @@ fun DownloadsScreen(
             }
         }
 
-        // Storage Used Card + Backend Status Footer (Matches Reference Screen 6)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -283,17 +269,14 @@ fun DownloadsScreen(
         ) {
             val (used, total, appUsed) = storageStats
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Storage Used (App: ${formatBytes(appUsed)})", color = AppColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text("${formatBytes(used)} / ${formatBytes(total)}", color = AppColors.TextSecondary, fontSize = 12.sp)
+                Text("Storage Used (App: ${formatBytes(appUsed)})", color = AppColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("${formatBytes(used)} / ${formatBytes(total)}", color = AppColors.TextSecondary, fontSize = 11.5.sp)
             }
             LinearProgressIndicator(
                 progress = { if (total > 0) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f },
                 color = AppColors.PrimaryBright,
                 trackColor = AppColors.SurfaceSoft,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(99.dp))
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp))
             )
 
             Row(
@@ -301,34 +284,29 @@ fun DownloadsScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(Brush.horizontalGradient(listOf(AppColors.Surface, Color(0xFF28174B))))
-                    .border(1.dp, AppColors.Primary.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                    .clickable(onClick = onOpenSettings)
+                    .border(1.dp, AppColors.Primary.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.RocketLaunch, null, tint = AppColors.PrimaryLight, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Rounded.Speed, null, tint = AppColors.PrimaryLight, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Cloudflare + B2 Connected", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = health?.bucket?.let { "Bucket: $it · Range 206 Active" } ?: "Tap to configure API URL",
-                            color = AppColors.TextSecondary,
-                            fontSize = 11.sp
-                        )
+                        Text("Offline Playback Ready", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Watch saved episodes anytime without internet", color = AppColors.TextSecondary, fontSize = 11.sp)
                     }
                 }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
                         .background(AppColors.Gold)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.CloudDone, null, tint = Color.Black, modifier = Modifier.size(13.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("API", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        Icon(Icons.Rounded.HighQuality, null, tint = Color.Black, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text("HD", color = Color.Black, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }

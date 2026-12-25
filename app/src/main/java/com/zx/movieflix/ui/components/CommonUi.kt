@@ -21,24 +21,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zx.movieflix.data.ChannelFolder
-import com.zx.movieflix.data.HealthResponse
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.data.VideoThumbLoader
 import com.zx.movieflix.ui.theme.AppColors
@@ -69,7 +60,7 @@ fun MovieFlixLogo(modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(
                     Brush.linearGradient(listOf(AppColors.PrimaryBright, AppColors.Primary))
@@ -80,23 +71,27 @@ fun MovieFlixLogo(modifier: Modifier = Modifier) {
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = "MovieFlix",
                 tint = Color.White,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
-        Spacer(Modifier.width(9.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = "Movie",
             color = AppColors.TextPrimary,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.5).sp
+            letterSpacing = (-0.4).sp,
+            maxLines = 1,
+            softWrap = false
         )
         Text(
             text = "Flix",
             color = AppColors.PrimaryLight,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.5).sp
+            letterSpacing = (-0.4).sp,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -150,13 +145,12 @@ fun VideoThumbnailBox(
                         .background(Color.White.copy(alpha = 0.06f))
                 )
             }
-            // Stylized cinema poster watermark while loading or fallback
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = if (isLoadingThumb) 0.24f else 0.16f),
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(44.dp)
                     .align(Alignment.Center)
             )
             Box(
@@ -173,10 +167,10 @@ fun VideoThumbnailBox(
         if (showPlayIcon) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(46.dp)
                     .align(Alignment.Center)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(Color.Black.copy(alpha = 0.58f))
                     .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -184,7 +178,7 @@ fun VideoThumbnailBox(
                     imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = "Play",
                     tint = Color.White,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }
@@ -193,7 +187,7 @@ fun VideoThumbnailBox(
             Text(
                 text = video.displayTitle.uppercase(),
                 color = Color.White,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -226,7 +220,7 @@ fun VideoPosterCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.72f)
+                .aspectRatio(0.75f)
                 .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
         ) {
             VideoThumbnailBox(
@@ -235,20 +229,22 @@ fun VideoPosterCard(
                 modifier = Modifier.fillMaxSize(),
                 showTitleOverlay = true
             )
-            // Top-left channel badge
+            val badgeText = video.parsedEpisode?.let { "EP $it" } ?: video.extensionBadge
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.65f))
-                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                    .background(AppColors.Primary.copy(alpha = 0.88f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = video.extensionBadge,
-                    color = AppColors.PrimaryLight,
+                    text = badgeText,
+                    color = Color.White,
                     fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             if (isDownloaded) {
@@ -288,6 +284,7 @@ fun VideoPosterCard(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -295,6 +292,7 @@ fun VideoPosterCard(
                 color = AppColors.TextSecondary,
                 fontSize = 9.5.sp,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -313,7 +311,7 @@ fun ChannelGridCard(
     val grad = remember(channel.path) { AppColors.gradientFor(channel.path) }
     Box(
         modifier = modifier
-            .height(118.dp)
+            .height(148.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.linearGradient(grad))
             .border(1.dp, AppColors.Border.copy(alpha = 0.9f), RoundedCornerShape(16.dp))
@@ -329,15 +327,19 @@ fun ChannelGridCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.78f))
+                        )
+                    )
             )
         }
         Icon(
             imageVector = Icons.Rounded.Folder,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.16f),
+            tint = Color.White.copy(alpha = 0.15f),
             modifier = Modifier
-                .size(64.dp)
+                .size(56.dp)
                 .align(Alignment.TopEnd)
                 .padding(top = 6.dp, end = 6.dp)
         )
@@ -346,14 +348,16 @@ fun ChannelGridCard(
                 .align(Alignment.TopStart)
                 .padding(10.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(AppColors.Primary.copy(alpha = 0.85f))
-                .padding(horizontal = 7.dp, vertical = 2.dp)
+                .background(AppColors.Primary.copy(alpha = 0.9f))
+                .padding(horizontal = 8.dp, vertical = 3.dp)
         ) {
             Text(
-                text = "$videoCount ${if (videoCount == 1) "video" else "videos"}",
+                text = "$videoCount ${if (videoCount == 1) "Episode" else "Episodes"}",
                 color = Color.White,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
             )
         }
         Column(
@@ -364,15 +368,18 @@ fun ChannelGridCard(
             Text(
                 text = channel.name,
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = 16.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "Channel Folder",
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 11.sp
+                text = "Watch Serial Episodes ▶",
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
@@ -395,8 +402,10 @@ fun MetaBadge(
         Text(
             text = text,
             color = fg,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -418,15 +427,19 @@ fun SectionHeader(
         Text(
             text = title,
             color = AppColors.TextPrimary,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 16.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         if (actionText != null && onAction != null) {
             Text(
                 text = actionText,
                 color = AppColors.PrimaryLight,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onAction)
@@ -439,9 +452,9 @@ fun SectionHeader(
 enum class BottomTab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Home", Icons.Rounded.Home),
     CHANNELS("channels", "Channels", Icons.Rounded.VideoLibrary),
-    FAVORITES("favorites", "Favorites", Icons.Rounded.Favorite),
+    FAVORITES("favorites", "Library", Icons.Rounded.Favorite),
     DOWNLOADS("downloads", "Downloads", Icons.Rounded.Download),
-    SEARCH("search", "Search", Icons.Rounded.Search),
+    ABOUT("about", "About", Icons.Rounded.Info),
 }
 
 @Composable
@@ -494,73 +507,4 @@ fun MovieFlixBottomBar(
             }
         }
     }
-}
-
-@Composable
-fun BackendSettingsDialog(
-    currentUrl: String,
-    health: HealthResponse?,
-    onDismiss: () -> Unit,
-    onSaveUrl: (String) -> Unit,
-    onClearThumbs: () -> Unit
-) {
-    var urlInput by remember(currentUrl) { mutableStateOf(currentUrl) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = AppColors.BgElevated,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.CloudDone, null, tint = AppColors.Green, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Cloudflare Backend", color = AppColors.TextPrimary, fontWeight = FontWeight.Bold)
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val statusText = when {
-                    health?.connected == true -> "Connected · Bucket: ${health.bucket ?: "zx-movies"} (${health.region ?: ""})"
-                    health != null -> "Error: ${health.error ?: "Not connected"}"
-                    else -> "Checking connection..."
-                }
-                Text(
-                    text = statusText,
-                    color = if (health?.connected == true) AppColors.Green else AppColors.GoldSoft,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                OutlinedTextField(
-                    value = urlInput,
-                    onValueChange = { urlInput = it },
-                    label = { Text("Worker API URL") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AppColors.PrimaryBright,
-                        unfocusedBorderColor = AppColors.Border,
-                        focusedTextColor = AppColors.TextPrimary,
-                        unfocusedTextColor = AppColors.TextPrimary,
-                        focusedLabelColor = AppColors.PrimaryLight,
-                        unfocusedLabelColor = AppColors.TextSecondary,
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                TextButton(onClick = onClearThumbs) {
-                    Text("Clear Thumbnail Cache", color = AppColors.PrimaryLight)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSaveUrl(urlInput); onDismiss() },
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
-            ) {
-                Text("Save & Refresh", color = Color.White)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = AppColors.TextSecondary)
-            }
-        }
-    )
 }

@@ -17,18 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,25 +43,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zx.movieflix.data.ChannelFolder
-import com.zx.movieflix.data.DownloadRecord
-import com.zx.movieflix.data.DownloadStatus
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.data.VideoThumbLoader
+import com.zx.movieflix.data.sortedSerially
 import com.zx.movieflix.ui.AppUiState
+import com.zx.movieflix.ui.components.ChannelGridCard
 import com.zx.movieflix.ui.components.MetaBadge
 import com.zx.movieflix.ui.components.MovieFlixLogo
 import com.zx.movieflix.ui.components.SectionHeader
-import com.zx.movieflix.ui.components.VideoPosterCard
 import com.zx.movieflix.ui.components.VideoThumbnailBox
 import com.zx.movieflix.ui.theme.AppColors
 
 @Composable
 fun HomeScreen(
     state: AppUiState,
-    downloads: Map<String, DownloadRecord>,
     thumbLoader: VideoThumbLoader,
     onRefresh: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenChannel: (ChannelFolder) -> Unit,
     onOpenVideo: (VideoItem) -> Unit,
@@ -76,7 +71,7 @@ fun HomeScreen(
             .background(AppColors.Bg)
             .statusBarsPadding()
     ) {
-        // Top Header Bar (matches MovieFlix reference)
+        // Ultra-clean header: Logo + Search + Refresh (NO backend badge!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -86,33 +81,22 @@ fun HomeScreen(
         ) {
             MovieFlixLogo()
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val connected = state.health?.connected == true
-                Row(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(
+                    onClick = onOpenSearch,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(if (connected) AppColors.Gold.copy(alpha = 0.16f) else AppColors.Surface)
-                        .border(
-                            1.dp,
-                            if (connected) AppColors.Gold.copy(alpha = 0.7f) else AppColors.Border,
-                            RoundedCornerShape(99.dp)
-                        )
-                        .clickable(onClick = onOpenSettings)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.Surface)
                 ) {
                     Icon(
-                        imageVector = if (connected) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
-                        contentDescription = "Backend Status",
-                        tint = if (connected) AppColors.GoldSoft else AppColors.TextSecondary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = if (connected) "LIVE" else "CLOUD",
-                        color = if (connected) AppColors.GoldSoft else AppColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Search",
+                        tint = AppColors.TextPrimary,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
 
@@ -127,14 +111,14 @@ fun HomeScreen(
                         CircularProgressIndicator(
                             color = AppColors.PrimaryLight,
                             strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = "Refresh",
                             tint = AppColors.TextPrimary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -147,38 +131,40 @@ fun HomeScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = AppColors.PrimaryBright)
                         Spacer(Modifier.height(12.dp))
-                        Text("Loading from Cloudflare...", color = AppColors.TextSecondary, fontSize = 13.sp)
+                        Text("Loading videos...", color = AppColors.TextSecondary, fontSize = 13.sp)
                     }
                 }
             }
             state.error != null && state.videos.isEmpty() -> {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.CloudOff, null, tint = AppColors.Danger, modifier = Modifier.size(48.dp))
+                        Icon(Icons.Rounded.WifiOff, null, tint = AppColors.PrimaryLight, modifier = Modifier.size(46.dp))
                         Spacer(Modifier.height(10.dp))
-                        Text("Could not load backend", color = AppColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Connection issue", color = AppColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text(state.error, color = AppColors.TextSecondary, fontSize = 13.sp)
+                        Text(
+                            state.error,
+                            color = AppColors.TextSecondary,
+                            fontSize = 13.sp
+                        )
                         Spacer(Modifier.height(16.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = onRefresh, colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)) {
-                                Text("Retry", color = Color.White)
-                            }
-                            Button(onClick = onOpenSettings, colors = ButtonDefaults.buttonColors(containerColor = AppColors.Surface)) {
-                                Text("API URL", color = AppColors.TextPrimary)
-                            }
+                        Button(
+                            onClick = onRefresh,
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
+                        ) {
+                            Text("Retry", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
             else -> {
-                val heroVideos = state.videos.take(5)
+                val heroVideos = state.videos.sortedSerially().take(5)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    // Featured Hero Banner Carousel
+                    // 1. Banner Video Carousel ONLY
                     if (heroVideos.isNotEmpty()) {
                         item {
                             HeroCarousel(
@@ -188,141 +174,60 @@ fun HomeScreen(
                                 onPlayNow = onPlayNow
                             )
                         }
-                    } else {
-                        item {
+                    }
+
+                    // 2. ONLY Channel Cards (Thumbnail Style 2-column grid)
+                    item {
+                        SectionHeader(
+                            title = "📺 Channels",
+                            actionText = if (state.folders.size > 4) "See All >" else null,
+                            onAction = if (state.folders.size > 4) onOpenChannels else null
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        if (state.folders.isEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(AppColors.Surface)
-                                    .border(1.dp, AppColors.Border, RoundedCornerShape(18.dp))
-                                    .padding(24.dp),
+                                    .border(1.dp, AppColors.Border, RoundedCornerShape(16.dp))
+                                    .padding(28.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "Abhi koi video uploaded nahi hai. Dashboard se video upload karke Refresh dabayein!",
+                                    "No channels available yet.",
                                     color = AppColors.TextSecondary,
                                     fontSize = 13.5.sp
                                 )
                             }
-                        }
-                    }
-
-                    // Channels (Folders) Horizontal Section
-                    if (state.folders.isNotEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = "🔥 Channels",
-                                actionText = "See All >",
-                                onAction = onOpenChannels
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                items(state.folders, key = { it.path }) { folder ->
-                                    val count = state.videos.count {
-                                        it.folder.equals(folder.path, true) || it.folder.startsWith("${folder.path}/", true)
-                                    }
-                                    val grad = AppColors.gradientFor(folder.path)
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(Brush.linearGradient(grad))
-                                            .border(1.dp, AppColors.Border, RoundedCornerShape(14.dp))
-                                            .clickable { onOpenChannel(folder) }
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(Color.Black.copy(alpha = 0.35f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.Rounded.Folder, null, tint = AppColors.PrimaryLight, modifier = Modifier.size(20.dp))
-                                        }
-                                        Spacer(Modifier.width(10.dp))
-                                        Column {
-                                            Text(folder.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            Text("$count ${if (count == 1) "video" else "videos"}", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Latest Videos 3-column grid (like MovieFlix reference!)
-                    if (state.videos.isNotEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = "🎬 Latest Videos",
-                                actionText = "See All >",
-                                onAction = onOpenChannels
-                            )
-                            Spacer(Modifier.height(10.dp))
+                        } else {
                             Column(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                state.videos.take(9).chunked(3).forEach { rowItems ->
+                                state.folders.chunked(2).forEach { pair ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        rowItems.forEach { video ->
-                                            val prog = state.watchHistory[video.key]?.fraction ?: 0f
-                                            val isDl = downloads[video.key]?.status == DownloadStatus.COMPLETED
-                                            VideoPosterCard(
-                                                video = video,
+                                        pair.forEach { folder ->
+                                            val vids = state.videos.filter {
+                                                it.folder.equals(folder.path, true) ||
+                                                    it.folder.startsWith("${folder.path}/", true)
+                                            }.sortedSerially()
+                                            ChannelGridCard(
+                                                channel = folder,
+                                                videoCount = vids.size,
+                                                sampleVideo = vids.firstOrNull(),
                                                 thumbLoader = thumbLoader,
-                                                onClick = { onOpenVideo(video) },
-                                                progressFraction = prog,
-                                                isDownloaded = isDl,
+                                                onClick = { onOpenChannel(folder) },
                                                 modifier = Modifier.weight(1f)
                                             )
                                         }
-                                        repeat(3 - rowItems.size) {
+                                        if (pair.size == 1) {
                                             Spacer(Modifier.weight(1f))
                                         }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Dynamic rows per Channel Folder
-                    state.folders.forEach { folder ->
-                        val vids = state.videos.filter {
-                            it.folder.equals(folder.path, true) || it.folder.startsWith("${folder.path}/", true)
-                        }
-                        if (vids.isNotEmpty()) {
-                            item(key = "row_${folder.path}") {
-                                SectionHeader(
-                                    title = "📺 ${folder.name}",
-                                    actionText = "See All >",
-                                    onAction = { onOpenChannel(folder) }
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    items(vids, key = { it.key }) { video ->
-                                        val prog = state.watchHistory[video.key]?.fraction ?: 0f
-                                        val isDl = downloads[video.key]?.status == DownloadStatus.COMPLETED
-                                        VideoPosterCard(
-                                            video = video,
-                                            thumbLoader = thumbLoader,
-                                            onClick = { onOpenVideo(video) },
-                                            progressFraction = prog,
-                                            isDownloaded = isDl,
-                                            modifier = Modifier.width(126.dp)
-                                        )
                                     }
                                 }
                             }
@@ -354,7 +259,7 @@ private fun HeroCarousel(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(194.dp)
+                    .height(212.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .border(1.dp, AppColors.Border, RoundedCornerShape(18.dp))
                     .clickable { onOpenDetail(video) }
@@ -379,12 +284,11 @@ private fun HeroCarousel(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f))
                             )
                         )
                 )
 
-                // Badges top-left
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -393,17 +297,18 @@ private fun HeroCarousel(
                 ) {
                     MetaBadge(
                         text = video.channelName,
-                        bg = AppColors.Primary.copy(alpha = 0.88f),
+                        bg = AppColors.Primary.copy(alpha = 0.9f),
                         fg = Color.White
                     )
-                    MetaBadge(
-                        text = video.extensionBadge,
-                        bg = Color.Black.copy(alpha = 0.65f),
-                        fg = AppColors.GoldSoft
-                    )
+                    video.parsedEpisode?.let { ep ->
+                        MetaBadge(
+                            text = "EP $ep",
+                            bg = Color.Black.copy(alpha = 0.7f),
+                            fg = AppColors.GoldSoft
+                        )
+                    }
                 }
 
-                // Bottom info + WATCH NOW button
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -414,22 +319,28 @@ private fun HeroCarousel(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
+                            text = video.channelName,
+                            color = AppColors.PrimaryLight,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
                             text = video.displayTitle,
                             color = Color.White,
-                            fontSize = 18.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            lineHeight = 22.sp
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${video.formattedSize} · ${video.extensionBadge} · HD",
+                            text = "${video.formattedSize} · HD",
                             color = AppColors.TextSecondary,
                             fontSize = 11.sp,
                             maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
                     }
 
@@ -440,7 +351,7 @@ private fun HeroCarousel(
                                 Brush.horizontalGradient(listOf(AppColors.Primary, AppColors.PrimaryBright))
                             )
                             .clickable { onPlayNow(video) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 13.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(

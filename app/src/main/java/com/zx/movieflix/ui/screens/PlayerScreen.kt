@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -48,10 +47,13 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.ThumbUpOffAlt
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -89,15 +91,15 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.zx.movieflix.data.DownloadRecord
 import com.zx.movieflix.data.DownloadStatus
+import com.zx.movieflix.data.PlayerCache
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.data.VideoThumbLoader
-import com.zx.movieflix.data.WatchProgress
 import com.zx.movieflix.data.formatDuration
-import com.zx.movieflix.ui.components.MetaBadge
 import com.zx.movieflix.ui.components.SectionHeader
 import com.zx.movieflix.ui.components.VideoPosterCard
 import com.zx.movieflix.ui.theme.AppColors
@@ -109,6 +111,7 @@ fun PlayerScreen(
     video: VideoItem,
     playbackUri: String,
     startPositionMs: Long,
+    nextEpisode: VideoItem?,
     isLiked: Boolean,
     isFavorite: Boolean,
     download: DownloadRecord?,
@@ -138,15 +141,18 @@ fun PlayerScreen(
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
 
     val exoPlayer = remember(playbackUri) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(playbackUri))
-            prepare()
-            if (startPositionMs > 5000L) seekTo(startPositionMs)
-            playWhenReady = true
-        }
+        val mediaSourceFactory = DefaultMediaSourceFactory(PlayerCache.buildDataSourceFactory(context))
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
+            .apply {
+                setMediaItem(MediaItem.fromUri(playbackUri))
+                prepare()
+                if (startPositionMs > 5000L) seekTo(startPositionMs)
+                playWhenReady = true
+            }
     }
 
-    // Apply orientation & immersive bars for fullscreen
     LaunchedEffect(isFullscreen) {
         activity?.let { act ->
             val controller = WindowCompat.getInsetsController(act.window, act.window.decorView)
@@ -162,15 +168,13 @@ fun PlayerScreen(
     }
 
     BackHandler {
-        if (isFullscreen) {
-            isFullscreen = false
-        } else {
+        if (isFullscreen) isFullscreen = false else {
             onSaveProgress(video.key, exoPlayer.currentPosition, exoPlayer.duration)
             onBack()
         }
     }
 
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(exoPlayer, nextEpisode) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -179,6 +183,9 @@ fun PlayerScreen(
                 isBuffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
+                } else if (state == Player.STATE_ENDED && nextEpisode != null) {
+                    onSaveProgress(video.key, exoPlayer.duration, exoPlayer.duration)
+                    onOpenRelated(nextEpisode)
                 }
             }
         }
@@ -195,7 +202,6 @@ fun PlayerScreen(
         }
     }
 
-    // Poll playback position & persist periodically
     LaunchedEffect(exoPlayer) {
         var ticks = 0
         while (true) {
@@ -211,7 +217,6 @@ fun PlayerScreen(
         }
     }
 
-    // Auto-hide controls after 4s while playing
     LaunchedEffect(showControls, isPlaying, speedMenuOpen) {
         if (showControls && isPlaying && !speedMenuOpen) {
             delay(4000L)
@@ -221,21 +226,12 @@ fun PlayerScreen(
 
     val isDownloaded = download?.status == DownloadStatus.COMPLETED
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppColors.Bg)
-    ) {
-        // Video Player Surface Box
+    Column(modifier = Modifier.fillMaxSize().background(AppColors.Bg)) {
         Box(
             modifier = if (isFullscreen) {
                 Modifier.fillMaxSize().background(Color.Black)
             } else {
-                Modifier
-                    .fillMaxWidth()
-                    .background(Color.Black)
-                    .statusBarsPadding()
-                    .aspectRatio(16f / 9f)
+                Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().aspectRatio(16f / 9f)
             }
         ) {
             AndroidView(
@@ -275,17 +271,9 @@ fun PlayerScreen(
                 exit = fadeOut(),
                 modifier = Modifier.fillMaxSize()
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
-                ) {
-                    // Top overlay bar (Back, Speed, Resize)
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .align(Alignment.TopCenter),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).align(Alignment.TopCenter),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -297,7 +285,6 @@ fun PlayerScreen(
                         }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
                         }
-
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box {
                                 Row(
@@ -334,7 +321,6 @@ fun PlayerScreen(
                                     }
                                 }
                             }
-
                             IconButton(onClick = {
                                 resizeMode = when (resizeMode) {
                                     AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
@@ -347,11 +333,10 @@ fun PlayerScreen(
                         }
                     }
 
-                    // Center transport controls (-10s, Play/Pause, +10s)
                     Row(
                         modifier = Modifier.align(Alignment.Center),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(26.dp)
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
                         IconButton(
                             onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) },
@@ -365,9 +350,7 @@ fun PlayerScreen(
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.65f))
                                 .border(1.5.dp, Color.White.copy(alpha = 0.5f), CircleShape)
-                                .clickable {
-                                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                                },
+                                .clickable { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -388,26 +371,15 @@ fun PlayerScreen(
                         }
                     }
 
-                    // Bottom seek bar + time + fullscreen button
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Slider(
                                 value = (if (isSeeking) seekPreviewMs else currentPosMs).toFloat(),
                                 valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat(),
-                                onValueChange = {
-                                    isSeeking = true
-                                    seekPreviewMs = it.toLong()
-                                },
-                                onValueChangeFinished = {
-                                    exoPlayer.seekTo(seekPreviewMs)
-                                    currentPosMs = seekPreviewMs
-                                    isSeeking = false
-                                },
+                                onValueChange = { isSeeking = true; seekPreviewMs = it.toLong() },
+                                onValueChangeFinished = { exoPlayer.seekTo(seekPreviewMs); currentPosMs = seekPreviewMs; isSeeking = false },
                                 colors = SliderDefaults.colors(
                                     thumbColor = Color.White,
                                     activeTrackColor = AppColors.PrimaryBright,
@@ -422,10 +394,7 @@ fun PlayerScreen(
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 6.dp)
                             )
-                            IconButton(
-                                onClick = { isFullscreen = !isFullscreen },
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                            IconButton(onClick = { isFullscreen = !isFullscreen }, modifier = Modifier.size(32.dp)) {
                                 Icon(
                                     imageVector = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
                                     contentDescription = "Fullscreen",
@@ -439,7 +408,6 @@ fun PlayerScreen(
             }
         }
 
-        // Below Player Info (Matches Reference Screen 2!)
         if (!isFullscreen) {
             Column(
                 modifier = Modifier
@@ -451,9 +419,9 @@ fun PlayerScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = video.displayTitle,
+                            text = "${video.channelName} — ${video.displayTitle}",
                             color = AppColors.TextPrimary,
-                            fontSize = 20.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -473,17 +441,13 @@ fun PlayerScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "${video.channelName} · ${video.uploadYear} · ${video.formattedSize} · ${if (isDownloaded) "Offline File" else "Cloud Stream"}",
+                        text = "${video.channelName} · ${video.uploadYear} · ${video.formattedSize} · ${if (isDownloaded) "Offline" else "HD Stream"}",
                         color = AppColors.TextSecondary,
                         fontSize = 12.5.sp
                     )
                     Spacer(Modifier.height(14.dp))
 
-                    // Action Pills Row (Like, Favorite, Download, Share)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlayerPillButton(
                             icon = if (isLiked) Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
                             label = "Like",
@@ -518,11 +482,35 @@ fun PlayerScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    if (nextEpisode != null) {
+                        Spacer(Modifier.height(14.dp))
+                        Button(
+                            onClick = {
+                                onSaveProgress(video.key, exoPlayer.currentPosition, exoPlayer.duration)
+                                onOpenRelated(nextEpisode)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary),
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
+                        ) {
+                            Icon(Icons.Rounded.SkipNext, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Next: ${nextEpisode.displayTitle}",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
 
                 if (related.isNotEmpty()) {
                     Spacer(Modifier.height(22.dp))
-                    SectionHeader(title = "More Like This", actionText = null)
+                    SectionHeader(title = "More Episodes", actionText = null)
                     Spacer(Modifier.height(10.dp))
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -573,7 +561,8 @@ private fun PlayerPillButton(
             color = if (active) activeColor else AppColors.TextPrimary,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

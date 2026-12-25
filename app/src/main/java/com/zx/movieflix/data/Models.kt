@@ -12,13 +12,24 @@ data class VideoItem(
     val size: Long = 0L,
     val contentType: String = "video/mp4",
     val isVideo: Boolean = true,
+    val episodeNumber: Int? = null,
     val uploaded: String? = null,
     val etag: String? = null,
     val streamUrl: String = "",
     val downloadUrl: String = ""
 ) {
+    val parsedEpisode: Int?
+        get() {
+            if (episodeNumber != null && episodeNumber > 0) return episodeNumber
+            val m = Regex("^(?:episode|ep|e)\\s*0*(\\d+)(?:\\D|$)", RegexOption.IGNORE_CASE)
+                .find(name.trim())
+            return m?.groupValues?.getOrNull(1)?.toIntOrNull()
+        }
+
     val displayTitle: String
         get() {
+            val ep = parsedEpisode
+            if (ep != null) return "Episode $ep"
             val raw = title.ifBlank { name }.substringBeforeLast(".")
             val camMatch = Regex("^VID_(\\d{4})(\\d{2})(\\d{2})_(\\d{2})(\\d{2})\\d*(?:_\\d+)?$", RegexOption.IGNORE_CASE)
                 .matchEntire(raw.trim())
@@ -44,6 +55,16 @@ data class VideoItem(
     val uploadYear: String
         get() = uploaded?.take(4)?.takeIf { it.all { ch -> ch.isDigit() } } ?: "2026"
 }
+
+fun List<VideoItem>.sortedSerially(): List<VideoItem> =
+    sortedWith(
+        compareBy<VideoItem>(
+            { it.folder.lowercase(Locale.US) },
+            { it.parsedEpisode == null },
+            { it.parsedEpisode ?: Int.MAX_VALUE },
+            { it.uploaded ?: "" }
+        )
+    )
 
 data class ChannelFolder(
     val path: String = "",
