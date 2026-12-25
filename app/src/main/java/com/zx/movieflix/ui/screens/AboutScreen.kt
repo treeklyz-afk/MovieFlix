@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,35 +73,55 @@ fun AboutScreen(
             fontWeight = FontWeight.ExtraBold
         )
 
-        // Brand Card
+        // Brand Card with bundled cinema image pack backdrop
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val heroBmp = remember { com.zx.movieflix.data.AssetImageLoader.loadBitmap(context, com.zx.movieflix.data.AssetImageLoader.HERO_BACKDROP) }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(112.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.linearGradient(listOf(Color(0xFF28174B), AppColors.Surface))
-                )
+                .background(Brush.linearGradient(listOf(Color(0xFF28174B), AppColors.Surface)))
                 .border(1.dp, AppColors.Primary.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-                .padding(20.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (heroBmp != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = heroBmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color.Black.copy(alpha = 0.86f), Color.Black.copy(alpha = 0.55f))
+                            )
+                        )
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(
                             Brush.linearGradient(listOf(AppColors.PrimaryBright, AppColors.Primary))
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(32.dp))
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text("MovieFlix", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Version ${BuildConfig.VERSION_NAME}", color = AppColors.PrimaryLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("MovieFlix", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Version ${BuildConfig.VERSION_NAME}", color = AppColors.PrimaryLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(2.dp))
-                    Text("Fast HD Video & Serial Episode Player", color = AppColors.TextSecondary, fontSize = 12.sp)
+                    Text("Fast HD Video & Serial Episode Player", color = AppColors.TextSecondary, fontSize = 11.5.sp)
                 }
             }
         }

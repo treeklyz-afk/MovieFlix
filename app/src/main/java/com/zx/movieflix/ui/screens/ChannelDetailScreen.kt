@@ -54,6 +54,7 @@ fun ChannelDetailScreen(
     videos: List<VideoItem>,
     watchHistory: Map<String, WatchProgress>,
     downloads: Map<String, DownloadRecord>,
+    settings: com.zx.movieflix.data.AppSettings,
     thumbLoader: VideoThumbLoader,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
@@ -135,22 +136,25 @@ fun ChannelDetailScreen(
                             VideoThumbnailBox(
                                 video = video,
                                 thumbLoader = thumbLoader,
-                                localPath = if (isDone) dl?.localPath else null,
+                                localPath = if (isDone) (dl?.contentUri ?: dl?.localPath) else null,
                                 showTitleOverlay = false,
                                 showPlayIcon = true,
+                                showThumbnails = settings.showThumbnails,
                                 modifier = Modifier.fillMaxSize()
                             )
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(5.dp)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(AppColors.Primary.copy(alpha = 0.9f))
-                                    .padding(horizontal = 5.dp, vertical = 1.dp)
-                            ) {
-                                Text("EP $epNum", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                            if (settings.showEpisodeBadges) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(5.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(AppColors.Primary.copy(alpha = 0.9f))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                ) {
+                                    Text("EP $epNum", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                }
                             }
-                            if (progress > 0.02f) {
+                            if (settings.showProgressBars && progress > 0.02f) {
                                 LinearProgressIndicator(
                                     progress = { progress.coerceIn(0f, 1f) },
                                     color = AppColors.PrimaryBright,
@@ -176,7 +180,7 @@ fun ChannelDetailScreen(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "${video.channelName} · ${video.formattedSize} · HD",
+                                text = if (settings.showFileSize) "${video.channelName} · ${video.formattedSize} · HD" else "${video.channelName} · HD",
                                 color = AppColors.TextSecondary,
                                 fontSize = 11.5.sp,
                                 maxLines = 1,
@@ -184,7 +188,7 @@ fun ChannelDetailScreen(
                             )
                             if (isDone) {
                                 Spacer(Modifier.height(3.dp))
-                                Text("Available Offline", color = AppColors.Green, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Saved in Downloads/zx", color = AppColors.Green, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
 

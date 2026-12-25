@@ -16,7 +16,8 @@ data class VideoItem(
     val uploaded: String? = null,
     val etag: String? = null,
     val streamUrl: String = "",
-    val downloadUrl: String = ""
+    val downloadUrl: String = "",
+    val thumbnailUrl: String? = null
 ) {
     val parsedEpisode: Int?
         get() {
@@ -98,16 +99,38 @@ data class BrowseResponse(
     val error: String? = null
 )
 
-data class HealthResponse(
-    val ok: Boolean = false,
-    val service: String = "",
-    val configured: Boolean = false,
-    val connected: Boolean = false,
-    val bucket: String? = null,
-    val region: String? = null,
-    val endpoint: String? = null,
-    val authProtected: Boolean = false,
-    val error: String? = null
+data class AppSettings(
+    // Playback Controls (8)
+    val keepScreenOn: Boolean = true,
+    val autoPlayNext: Boolean = true,
+    val resumePlayback: Boolean = true,
+    val autoFullscreen: Boolean = false,
+    val doubleTapSeek: Boolean = true,
+    val startMuted: Boolean = false,
+    val loopVideo: Boolean = false,
+    val rememberSpeed: Boolean = true,
+    // Downloads & Network (3)
+    val enableVideoCache: Boolean = true,
+    val wifiOnlyDownloads: Boolean = false,
+    val autoDownloadNext: Boolean = false,
+    // Display & Interface (6)
+    val showThumbnails: Boolean = true,
+    val showEpisodeBadges: Boolean = true,
+    val showProgressBars: Boolean = true,
+    val showFileSize: Boolean = true,
+    val hapticFeedback: Boolean = true,
+    val compactGrid: Boolean = false,
+    // Notifications (1)
+    val updateNotifications: Boolean = true,
+    // Stored preference value
+    val savedPlaybackSpeed: Float = 1.0f
+)
+
+data class UpdateInfo(
+    val version: String,
+    val title: String,
+    val notes: String,
+    val downloadUrl: String
 )
 
 enum class DownloadStatus {
@@ -123,6 +146,7 @@ data class DownloadRecord(
     val channel: String,
     val streamUrl: String,
     val localPath: String,
+    val contentUri: String? = null,
     val totalBytes: Long = 0L,
     val downloadedBytes: Long = 0L,
     val status: DownloadStatus = DownloadStatus.DOWNLOADING,

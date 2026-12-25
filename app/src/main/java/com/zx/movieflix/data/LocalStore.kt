@@ -15,8 +15,22 @@ class LocalStore(context: Context) {
             ?.ifBlank { BuildConfig.DEFAULT_API_BASE_URL }
             ?: BuildConfig.DEFAULT_API_BASE_URL
 
-    fun setApiBaseUrl(url: String) {
-        prefs.edit().putString("api_base_url", url.trim().trimEnd('/')).apply()
+    fun getSettings(): AppSettings {
+        val json = prefs.getString("app_settings", null) ?: return AppSettings()
+        return runCatching {
+            gson.fromJson(json, AppSettings::class.java) ?: AppSettings()
+        }.getOrDefault(AppSettings())
+    }
+
+    fun saveSettings(settings: AppSettings) {
+        prefs.edit().putString("app_settings", gson.toJson(settings)).apply()
+    }
+
+    fun getLastNotifiedVersion(): String =
+        prefs.getString("last_notified_version", "") ?: ""
+
+    fun setLastNotifiedVersion(version: String) {
+        prefs.edit().putString("last_notified_version", version).apply()
     }
 
     fun getFavorites(): Set<String> = prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()

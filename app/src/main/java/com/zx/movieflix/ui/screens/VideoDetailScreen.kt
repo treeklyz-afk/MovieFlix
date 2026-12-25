@@ -105,7 +105,7 @@ fun VideoDetailScreen(
             VideoThumbnailBox(
                 video = video,
                 thumbLoader = thumbLoader,
-                localPath = if (isCompleted) download?.localPath else null,
+                localPath = if (isCompleted) (download?.contentUri ?: download?.localPath) else null,
                 showTitleOverlay = false,
                 showPlayIcon = true,
                 modifier = Modifier

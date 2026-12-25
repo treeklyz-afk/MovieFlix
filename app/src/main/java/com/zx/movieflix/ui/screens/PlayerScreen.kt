@@ -3,6 +3,7 @@ package com.zx.movieflix.ui.screens
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -11,7 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,8 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.ThumbUpOffAlt
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,7 +80,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,6 +100,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.zx.movieflix.data.AppSettings
 import com.zx.movieflix.data.DownloadRecord
 import com.zx.movieflix.data.DownloadStatus
 import com.zx.movieflix.data.PlayerCache
@@ -115,42 +122,91 @@ fun PlayerScreen(
     isLiked: Boolean,
     isFavorite: Boolean,
     download: DownloadRecord?,
+    nextEpisodeDownload: DownloadRecord?,
     related: List<VideoItem>,
+    settings: AppSettings,
     thumbLoader: VideoThumbLoader,
     onBack: () -> Unit,
     onToggleLike: (VideoItem) -> Unit,
     onToggleFavorite: (VideoItem) -> Unit,
-    onDownload: (VideoItem) -> Unit,
+    onDownload: (VideoItem, Boolean) -> Unit,
     onShare: (VideoItem) -> Unit,
     onSaveProgress: (String, Long, Long) -> Unit,
+    onSaveSpeed: (Float) -> Unit,
     onOpenRelated: (VideoItem) -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val haptics = LocalHapticFeedback.current
 
-    var isFullscreen by remember { mutableStateOf(false) }
+    var isFullscreen by remember { mutableStateOf(settings.autoFullscreen) }
     var showControls by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(true) }
     var isBuffering by remember { mutableStateOf(true) }
+    var isMuted by remember { mutableStateOf(settings.startMuted) }
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var isSeeking by remember { mutableStateOf(false) }
     var seekPreviewMs by remember { mutableLongStateOf(0L) }
-    var playbackSpeed by remember { mutableFloatStateOf(1f) }
+    var seekFeedback by remember { mutableStateOf<String?>(null) }
+    var playbackSpeed by remember { mutableFloatStateOf(if (settings.rememberSpeed) settings.savedPlaybackSpeed else 1f) }
     var speedMenuOpen by remember { mutableStateOf(false) }
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var autoDownloadedNext by remember(video.key) { mutableStateOf(false) }
 
-    val exoPlayer = remember(playbackUri) {
-        val mediaSourceFactory = DefaultMediaSourceFactory(PlayerCache.buildDataSourceFactory(context))
+    val exoPlayer = remember(playbackUri, settings.enableVideoCache) {
+        val mediaSourceFactory = DefaultMediaSourceFactory(
+            PlayerCache.buildDataSourceFactory(context, useCache = settings.enableVideoCache)
+        )
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(mediaSourceFactory)
             .build()
             .apply {
                 setMediaItem(MediaItem.fromUri(playbackUri))
+                repeatMode = if (settings.loopVideo) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                volume = if (settings.startMuted) 0f else 1f
+                playbackParameters = PlaybackParameters(
+                    if (settings.rememberSpeed) settings.savedPlaybackSpeed else 1f
+                )
                 prepare()
-                if (startPositionMs > 5000L) seekTo(startPositionMs)
+                if (settings.resumePlayback && startPositionMs > 5000L) seekTo(startPositionMs)
                 playWhenReady = true
             }
+    }
+
+    // FIX: Keep phone screen awake during playback (clears cleanly when paused or leaving player)
+    LaunchedEffect(settings.keepScreenOn, isPlaying) {
+        activity?.let { act ->
+            if (settings.keepScreenOn && isPlaying) {
+                act.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+
+    LaunchedEffect(settings.loopVideo) {
+        exoPlayer.repeatMode = if (settings.loopVideo) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    LaunchedEffect(isMuted) {
+        exoPlayer.volume = if (isMuted) 0f else 1f
+    }
+
+    // Auto-download next episode in background if setting enabled
+    LaunchedEffect(video.key, settings.autoDownloadNext, nextEpisode) {
+        if (settings.autoDownloadNext && nextEpisode != null && !autoDownloadedNext && nextEpisodeDownload == null) {
+            delay(3500L)
+            autoDownloadedNext = true
+            onDownload(nextEpisode, true)
+        }
+    }
+
+    LaunchedEffect(seekFeedback) {
+        if (seekFeedback != null) {
+            delay(700L)
+            seekFeedback = null
+        }
     }
 
     LaunchedEffect(isFullscreen) {
@@ -174,7 +230,7 @@ fun PlayerScreen(
         }
     }
 
-    DisposableEffect(exoPlayer, nextEpisode) {
+    DisposableEffect(exoPlayer, nextEpisode, settings.autoPlayNext, settings.loopVideo) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -183,7 +239,7 @@ fun PlayerScreen(
                 isBuffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
-                } else if (state == Player.STATE_ENDED && nextEpisode != null) {
+                } else if (state == Player.STATE_ENDED && settings.autoPlayNext && !settings.loopVideo && nextEpisode != null) {
                     onSaveProgress(video.key, exoPlayer.duration, exoPlayer.duration)
                     onOpenRelated(nextEpisode)
                 }
@@ -195,6 +251,7 @@ fun PlayerScreen(
             exoPlayer.removeListener(listener)
             exoPlayer.release()
             activity?.let { act ->
+                act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 WindowCompat.getInsetsController(act.window, act.window.decorView)
                     .show(WindowInsetsCompat.Type.systemBars())
@@ -238,6 +295,7 @@ fun PlayerScreen(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         useController = false
+                        keepScreenOn = settings.keepScreenOn && isPlaying
                         player = exoPlayer
                         this.resizeMode = resizeMode
                         layoutParams = FrameLayout.LayoutParams(
@@ -249,13 +307,31 @@ fun PlayerScreen(
                 update = { pv ->
                     pv.player = exoPlayer
                     pv.resizeMode = resizeMode
+                    pv.keepScreenOn = settings.keepScreenOn && isPlaying
                 },
                 modifier = Modifier
                     .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { showControls = !showControls }
+                    .pointerInput(settings.doubleTapSeek, durationMs) {
+                        detectTapGestures(
+                            onTap = { showControls = !showControls },
+                            onDoubleTap = { offset ->
+                                if (settings.doubleTapSeek) {
+                                    if (settings.hapticFeedback) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val isRight = offset.x > size.width / 2f
+                                    if (isRight) {
+                                        val target = exoPlayer.currentPosition + 10_000L
+                                        exoPlayer.seekTo(if (durationMs > 0) target.coerceAtMost(durationMs) else target)
+                                        seekFeedback = "+10s ⏩"
+                                    } else {
+                                        exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                        seekFeedback = "⏪ -10s"
+                                    }
+                                } else {
+                                    showControls = !showControls
+                                }
+                            }
+                        )
+                    }
             )
 
             if (isBuffering) {
@@ -263,6 +339,18 @@ fun PlayerScreen(
                     color = AppColors.PrimaryBright,
                     modifier = Modifier.align(Alignment.Center)
                 )
+            }
+
+            seekFeedback?.let { label ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
             }
 
             androidx.compose.animation.AnimatedVisibility(
@@ -286,6 +374,14 @@ fun PlayerScreen(
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            IconButton(onClick = { isMuted = !isMuted }) {
+                                Icon(
+                                    imageVector = if (isMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                                    contentDescription = "Mute",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                             Box {
                                 Row(
                                     modifier = Modifier
@@ -315,6 +411,7 @@ fun PlayerScreen(
                                             onClick = {
                                                 playbackSpeed = spd
                                                 exoPlayer.playbackParameters = PlaybackParameters(spd)
+                                                onSaveSpeed(spd)
                                                 speedMenuOpen = false
                                             }
                                         )
@@ -421,7 +518,7 @@ fun PlayerScreen(
                         Text(
                             text = "${video.channelName} — ${video.displayTitle}",
                             color = AppColors.TextPrimary,
-                            fontSize = 19.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -436,14 +533,21 @@ fun PlayerScreen(
                         ) {
                             Icon(Icons.Rounded.Star, null, tint = AppColors.GoldSoft, modifier = Modifier.size(13.dp))
                             Spacer(Modifier.width(3.dp))
-                            Text(video.extensionBadge, color = AppColors.GoldSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(video.extensionBadge, color = AppColors.GoldSoft, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "${video.channelName} · ${video.uploadYear} · ${video.formattedSize} · ${if (isDownloaded) "Offline" else "HD Stream"}",
+                        text = buildString {
+                            append(video.channelName)
+                            append(" · ")
+                            append(video.uploadYear)
+                            if (settings.showFileSize) append(" · ${video.formattedSize}")
+                            append(" · ")
+                            append(if (isDownloaded) "Offline" else "HD Stream")
+                        },
                         color = AppColors.TextSecondary,
-                        fontSize = 12.5.sp
+                        fontSize = 12.sp
                     )
                     Spacer(Modifier.height(14.dp))
 
@@ -471,7 +575,7 @@ fun PlayerScreen(
                             },
                             active = isDownloaded,
                             activeColor = AppColors.Green,
-                            onClick = { onDownload(video) },
+                            onClick = { onDownload(video, false) },
                             modifier = Modifier.weight(1f)
                         )
                         PlayerPillButton(
@@ -500,7 +604,7 @@ fun PlayerScreen(
                                 "Next: ${nextEpisode.displayTitle}",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -520,6 +624,10 @@ fun PlayerScreen(
                             VideoPosterCard(
                                 video = item,
                                 thumbLoader = thumbLoader,
+                                showThumbnails = settings.showThumbnails,
+                                showEpisodeBadges = settings.showEpisodeBadges,
+                                showProgressBars = settings.showProgressBars,
+                                showFileSize = settings.showFileSize,
                                 onClick = {
                                     onSaveProgress(video.key, exoPlayer.currentPosition, exoPlayer.duration)
                                     onOpenRelated(item)
@@ -559,7 +667,7 @@ private fun PlayerPillButton(
         Text(
             text = label,
             color = if (active) activeColor else AppColors.TextPrimary,
-            fontSize = 11.5.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false

@@ -183,7 +183,7 @@ fun DownloadsScreen(
                         VideoThumbnailBox(
                             video = fakeItem,
                             thumbLoader = thumbLoader,
-                            localPath = if (rec.status == DownloadStatus.COMPLETED) rec.localPath else null,
+                            localPath = if (rec.status == DownloadStatus.COMPLETED) (rec.contentUri ?: rec.localPath) else null,
                             showTitleOverlay = false,
                             modifier = Modifier.width(84.dp).height(56.dp).clip(RoundedCornerShape(10.dp))
                         )
@@ -293,8 +293,8 @@ fun DownloadsScreen(
                     Icon(Icons.Rounded.Speed, null, tint = AppColors.PrimaryLight, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Offline Playback Ready", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text("Watch saved episodes anytime without internet", color = AppColors.TextSecondary, fontSize = 11.sp)
+                        Text("Saved in Downloads/zx", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Watch offline anytime · Up to 3 fast parallel downloads", color = AppColors.TextSecondary, fontSize = 10.5.sp)
                     }
                 }
                 Box(

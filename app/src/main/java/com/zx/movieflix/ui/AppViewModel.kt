@@ -7,10 +7,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zx.movieflix.BuildConfig
 import com.zx.movieflix.data.ApiClient
+import com.zx.movieflix.data.AppSettings
 import com.zx.movieflix.data.ChannelFolder
 import com.zx.movieflix.data.DownloadRecord
 import com.zx.movieflix.data.LocalStore
+import com.zx.movieflix.data.NotificationHelper
 import com.zx.movieflix.data.PlayerCache
+import com.zx.movieflix.data.UpdateChecker
+import com.zx.movieflix.data.UpdateInfo
 import com.zx.movieflix.data.VideoDownloadManager
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.data.VideoThumbLoader
@@ -26,6 +30,7 @@ import kotlinx.coroutines.launch
 data class AppUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
+    val isCheckingUpdate: Boolean = false,
     val error: String? = null,
     val videos: List<VideoItem> = emptyList(),
     val folders: List<ChannelFolder> = emptyList(),
@@ -33,6 +38,8 @@ data class AppUiState(
     val likes: Set<String> = emptySet(),
     val recentSearches: List<String> = emptyList(),
     val watchHistory: Map<String, WatchProgress> = emptyMap(),
+    val settings: AppSettings = AppSettings(),
+    val updateInfo: UpdateInfo? = null,
     val selectedChannel: ChannelFolder? = null,
     val selectedVideo: VideoItem? = null,
     val message: String? = null,
@@ -59,13 +66,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             likes = store.getLikes(),
             recentSearches = store.getRecentSearches(),
             watchHistory = store.getWatchHistory(),
+            settings = store.getSettings(),
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
     val downloads: StateFlow<Map<String, DownloadRecord>> = downloadManager.downloads
 
     init {
+        NotificationHelper.ensureChannels(application)
         refreshAll(initial = initialVideos.isEmpty())
+        checkForUpdates(manual = false)
     }
 
     fun refreshAll(initial: Boolean = false) {
@@ -120,6 +130,54 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateSetting(transform: (AppSettings) -> AppSettings) {
+        val next = transform(_uiState.value.settings)
+        store.saveSettings(next)
+        _uiState.update { it.copy(settings = next) }
+    }
+
+    fun resetSettings() {
+        val defaults = AppSettings()
+        store.saveSettings(defaults)
+        _uiState.update { it.copy(settings = defaults, message = "Settings reset to defaults") }
+    }
+
+    fun savePlaybackSpeed(speed: Float) {
+        if (_uiState.value.settings.rememberSpeed) {
+            updateSetting { it.copy(savedPlaybackSpeed = speed) }
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean = false) {
+        if (_uiState.value.isCheckingUpdate) return
+        viewModelScope.launch {
+            if (manual) _uiState.update { it.copy(isCheckingUpdate = true) }
+            val info = UpdateChecker.checkLatestRelease()
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdate = false,
+                    updateInfo = info,
+                    message = when {
+                        manual && info != null -> "Update v${info.version} available!"
+                        manual && info == null -> "You are on the latest version (v${BuildConfig.VERSION_NAME})"
+                        else -> it.message
+                    }
+                )
+            }
+            if (info != null && _uiState.value.settings.updateNotifications) {
+                val lastNotified = store.getLastNotifiedVersion()
+                if (manual || lastNotified != info.version) {
+                    NotificationHelper.showUpdateNotification(getApplication(), info)
+                    store.setLastNotifiedVersion(info.version)
+                }
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        _uiState.update { it.copy(updateInfo = null) }
+    }
+
     fun toggleFavorite(video: VideoItem) {
         val current = _uiState.value.favorites.toMutableSet()
         val added = if (current.contains(video.key)) {
@@ -171,9 +229,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(selectedChannel = folder) }
     }
 
-    fun startDownload(video: VideoItem) {
-        downloadManager.startOrResume(video)
-        _uiState.update { it.copy(message = "Downloading ${video.displayTitle}") }
+    fun startDownload(video: VideoItem, silent: Boolean = false) {
+        val wifiOnly = _uiState.value.settings.wifiOnlyDownloads
+        val started = downloadManager.startOrResume(video, wifiOnly = wifiOnly)
+        if (!started) {
+            if (!silent) _uiState.update { it.copy(message = "Connect to Wi-Fi to download (Wi-Fi Only is ON)") }
+        } else if (!silent) {
+            _uiState.update { it.copy(message = "Saving ${video.displayTitle} to Downloads/zx") }
+        }
     }
 
     fun pauseDownload(key: String) = downloadManager.pause(key)
@@ -191,7 +254,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun clearAllCaches() {
         thumbLoader.clearCache()
         PlayerCache.clearCache(getApplication())
-        _uiState.update { it.copy(message = "Cache cleared") }
+        _uiState.update { it.copy(message = "App cache cleared") }
     }
 
     fun shareVideo(context: Context, video: VideoItem) {
@@ -213,8 +276,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playbackUriFor(video: VideoItem): String {
-        val local = downloadManager.getLocalFileIfCompleted(video.key)
-        return local?.toURI()?.toString() ?: video.streamUrl
+        val local = downloadManager.getPlayableUriIfCompleted(video.key)
+        return local ?: video.streamUrl
     }
 
     fun videosInChannel(channel: ChannelFolder): List<VideoItem> =

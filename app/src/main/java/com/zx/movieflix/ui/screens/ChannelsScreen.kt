@@ -126,10 +126,10 @@ fun ChannelsScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(if (state.settings.compactGrid) 3 else 2),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(filteredFolders, key = { it.path }) { folder ->
@@ -141,6 +141,9 @@ fun ChannelsScreen(
                         videoCount = vids.size,
                         sampleVideo = vids.firstOrNull(),
                         thumbLoader = thumbLoader,
+                        compact = state.settings.compactGrid,
+                        showThumbnails = state.settings.showThumbnails,
+                        showEpisodeBadges = state.settings.showEpisodeBadges,
                         onClick = { onOpenChannel(folder) }
                     )
                 }

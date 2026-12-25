@@ -1,26 +1,46 @@
 package com.zx.movieflix
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.zx.movieflix.data.UpdateInfo
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.ui.AppViewModel
 import com.zx.movieflix.ui.components.BottomTab
@@ -33,6 +53,7 @@ import com.zx.movieflix.ui.screens.FavoritesScreen
 import com.zx.movieflix.ui.screens.HomeScreen
 import com.zx.movieflix.ui.screens.PlayerScreen
 import com.zx.movieflix.ui.screens.SearchScreen
+import com.zx.movieflix.ui.screens.SettingsScreen
 import com.zx.movieflix.ui.screens.VideoDetailScreen
 import com.zx.movieflix.ui.theme.AppColors
 import com.zx.movieflix.ui.theme.MovieFlixTheme
@@ -57,6 +78,31 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
     val context = LocalContext.current
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
+    var updateDialogInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+
+    // Request storage & notification runtime permissions cleanly once on startup
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
+
+    LaunchedEffect(Unit) {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_VIDEO)
+            }
+        } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        if (needed.isNotEmpty()) {
+            permissionLauncher.launch(needed.toTypedArray())
+        }
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let { msg ->
@@ -117,6 +163,7 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                         thumbLoader = vm.thumbLoader,
                         onRefresh = { vm.refreshAll() },
                         onOpenSearch = { navController.navigate("search") },
+                        onOpenFavorites = { navController.navigate("favorites") },
                         onOpenChannels = {
                             navController.navigate("channels") {
                                 popUpTo("home") { saveState = true }
@@ -126,7 +173,8 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                         },
                         onOpenChannel = openChannel,
                         onOpenVideo = openVideoDetail,
-                        onPlayNow = playVideo
+                        onPlayNow = playVideo,
+                        onUpdateClick = { info -> updateDialogInfo = info }
                     )
                 }
 
@@ -148,6 +196,7 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             videos = vm.videosInChannel(channel),
                             watchHistory = state.watchHistory,
                             downloads = downloads,
+                            settings = state.settings,
                             thumbLoader = vm.thumbLoader,
                             onBack = { navController.popBackStack() },
                             onRefresh = { vm.refreshAll() },
@@ -214,6 +263,17 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                     )
                 }
 
+                composable("settings") {
+                    SettingsScreen(
+                        settings = state.settings,
+                        isCheckingUpdate = state.isCheckingUpdate,
+                        onUpdateSetting = { vm.updateSetting(it) },
+                        onCheckUpdates = { vm.checkForUpdates(manual = true) },
+                        onClearCache = { vm.clearAllCaches() },
+                        onResetDefaults = { vm.resetSettings() }
+                    )
+                }
+
                 composable("about") {
                     AboutScreen(
                         onClearCache = { vm.clearAllCaches() },
@@ -249,6 +309,7 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                 composable("player") {
                     val video = state.selectedVideo
                     if (video != null) {
+                        val nextEp = vm.nextEpisodeOf(video)
                         val savedPos = state.watchHistory[video.key]?.let { wp ->
                             if (wp.fraction < 0.95f) wp.positionMs else 0L
                         } ?: 0L
@@ -256,18 +317,21 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                             video = video,
                             playbackUri = vm.playbackUriFor(video),
                             startPositionMs = savedPos,
-                            nextEpisode = vm.nextEpisodeOf(video),
+                            nextEpisode = nextEp,
                             isLiked = state.likes.contains(video.key),
                             isFavorite = state.favorites.contains(video.key),
                             download = downloads[video.key],
+                            nextEpisodeDownload = nextEp?.let { downloads[it.key] },
                             related = vm.relatedVideos(video),
+                            settings = state.settings,
                             thumbLoader = vm.thumbLoader,
                             onBack = { navController.popBackStack() },
                             onToggleLike = { vm.toggleLike(it) },
                             onToggleFavorite = { vm.toggleFavorite(it) },
-                            onDownload = { vm.startDownload(it) },
+                            onDownload = { vid, silent -> vm.startDownload(vid, silent = silent) },
                             onShare = { vm.shareVideo(context, it) },
                             onSaveProgress = { k, pos, dur -> vm.saveWatchProgress(k, pos, dur) },
+                            onSaveSpeed = { spd -> vm.savePlaybackSpeed(spd) },
                             onOpenRelated = { item ->
                                 vm.selectVideo(item)
                                 navController.navigate("player") {
@@ -279,5 +343,40 @@ private fun MovieFlixRoot(vm: AppViewModel = viewModel()) {
                 }
             }
         }
+    }
+
+    updateDialogInfo?.let { info ->
+        AlertDialog(
+            onDismissRequest = { updateDialogInfo = null },
+            containerColor = AppColors.BgElevated,
+            title = {
+                Text("New Update · v${info.version}", color = AppColors.TextPrimary, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(info.notes, color = AppColors.TextSecondary, fontSize = 13.sp)
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        updateDialogInfo = null
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        runCatching { context.startActivity(intent) }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
+                ) {
+                    Text("Download APK", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    updateDialogInfo = null
+                    vm.dismissUpdate()
+                }) {
+                    Text("Later", color = AppColors.TextSecondary)
+                }
+            }
+        )
     }
 }

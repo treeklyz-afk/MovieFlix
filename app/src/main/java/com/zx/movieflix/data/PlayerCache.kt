@@ -14,7 +14,7 @@ import java.io.File
 
 @OptIn(UnstableApi::class)
 object PlayerCache {
-    private const val MAX_CACHE_BYTES = 200L * 1024L * 1024L // 200 MB LRU CDN video cache
+    private const val MAX_CACHE_BYTES = 200L * 1024L * 1024L
 
     @Volatile
     private var simpleCache: SimpleCache? = null
@@ -30,14 +30,15 @@ object PlayerCache {
         }
     }
 
-    fun buildDataSourceFactory(context: Context): DataSource.Factory {
+    fun buildDataSourceFactory(context: Context, useCache: Boolean = true): DataSource.Factory {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(45_000)
-            .setUserAgent("MovieFlix/1.2 (Android)")
+            .setUserAgent("MovieFlix/1.3 (Android)")
 
         val upstreamFactory = DefaultDataSource.Factory(context.applicationContext, httpFactory)
+        if (!useCache) return upstreamFactory
 
         return CacheDataSource.Factory()
             .setCache(getCache(context))

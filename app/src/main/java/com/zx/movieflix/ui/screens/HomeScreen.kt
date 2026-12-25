@@ -22,9 +22,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,7 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zx.movieflix.data.AssetImageLoader
 import com.zx.movieflix.data.ChannelFolder
+import com.zx.movieflix.data.UpdateInfo
 import com.zx.movieflix.data.VideoItem
 import com.zx.movieflix.data.VideoThumbLoader
 import com.zx.movieflix.data.sortedSerially
@@ -60,18 +64,20 @@ fun HomeScreen(
     thumbLoader: VideoThumbLoader,
     onRefresh: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenFavorites: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenChannel: (ChannelFolder) -> Unit,
     onOpenVideo: (VideoItem) -> Unit,
     onPlayNow: (VideoItem) -> Unit,
+    onUpdateClick: (UpdateInfo) -> Unit
 ) {
+    val settings = state.settings
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.Bg)
             .statusBarsPadding()
     ) {
-        // Ultra-clean header: Logo + Search + Refresh (NO backend badge!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -85,6 +91,21 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                IconButton(
+                    onClick = onOpenFavorites,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.Surface)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = "Library",
+                        tint = AppColors.PrimaryLight,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
                 IconButton(
                     onClick = onOpenSearch,
                     modifier = Modifier
@@ -125,6 +146,32 @@ fun HomeScreen(
             }
         }
 
+        // In-app update banner when a newer release exists
+        state.updateInfo?.let { upd ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.horizontalGradient(listOf(AppColors.Primary, AppColors.AccentPink)))
+                    .clickable { onUpdateClick(upd) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.SystemUpdate, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("Update Available · v${upd.version}", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Tap to download latest APK", color = Color.White.copy(alpha = 0.88f), fontSize = 10.5.sp)
+                    }
+                }
+                Text("UPDATE", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+
         when {
             state.isLoading -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -142,11 +189,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(10.dp))
                         Text("Connection issue", color = AppColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text(
-                            state.error,
-                            color = AppColors.TextSecondary,
-                            fontSize = 13.sp
-                        )
+                        Text(state.error, color = AppColors.TextSecondary, fontSize = 13.sp)
                         Spacer(Modifier.height(16.dp))
                         Button(
                             onClick = onRefresh,
@@ -159,24 +202,27 @@ fun HomeScreen(
             }
             else -> {
                 val heroVideos = state.videos.sortedSerially().take(5)
+                val cols = if (settings.compactGrid) 3 else 2
+
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    // 1. Banner Video Carousel ONLY
                     if (heroVideos.isNotEmpty()) {
                         item {
                             HeroCarousel(
                                 videos = heroVideos,
                                 thumbLoader = thumbLoader,
+                                showThumbnails = settings.showThumbnails,
+                                showEpisodeBadges = settings.showEpisodeBadges,
+                                showFileSize = settings.showFileSize,
                                 onOpenDetail = onOpenVideo,
                                 onPlayNow = onPlayNow
                             )
                         }
                     }
 
-                    // 2. ONLY Channel Cards (Thumbnail Style 2-column grid)
                     item {
                         SectionHeader(
                             title = "📺 Channels",
@@ -206,12 +252,12 @@ fun HomeScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                state.folders.chunked(2).forEach { pair ->
+                                state.folders.chunked(cols).forEach { rowItems ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        pair.forEach { folder ->
+                                        rowItems.forEach { folder ->
                                             val vids = state.videos.filter {
                                                 it.folder.equals(folder.path, true) ||
                                                     it.folder.startsWith("${folder.path}/", true)
@@ -221,11 +267,14 @@ fun HomeScreen(
                                                 videoCount = vids.size,
                                                 sampleVideo = vids.firstOrNull(),
                                                 thumbLoader = thumbLoader,
+                                                compact = settings.compactGrid,
+                                                showThumbnails = settings.showThumbnails,
+                                                showEpisodeBadges = settings.showEpisodeBadges,
                                                 onClick = { onOpenChannel(folder) },
                                                 modifier = Modifier.weight(1f)
                                             )
                                         }
-                                        if (pair.size == 1) {
+                                        repeat(cols - rowItems.size) {
                                             Spacer(Modifier.weight(1f))
                                         }
                                     }
@@ -243,6 +292,9 @@ fun HomeScreen(
 private fun HeroCarousel(
     videos: List<VideoItem>,
     thumbLoader: VideoThumbLoader,
+    showThumbnails: Boolean,
+    showEpisodeBadges: Boolean,
+    showFileSize: Boolean,
     onOpenDetail: (VideoItem) -> Unit,
     onPlayNow: (VideoItem) -> Unit
 ) {
@@ -259,7 +311,7 @@ private fun HeroCarousel(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(212.dp)
+                    .height(216.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .border(1.dp, AppColors.Border, RoundedCornerShape(18.dp))
                     .clickable { onOpenDetail(video) }
@@ -268,14 +320,16 @@ private fun HeroCarousel(
                     video = video,
                     thumbLoader = thumbLoader,
                     modifier = Modifier.fillMaxSize(),
-                    showTitleOverlay = false
+                    showTitleOverlay = false,
+                    showThumbnails = showThumbnails,
+                    fallbackAssetPath = AssetImageLoader.HERO_BACKDROP
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color.Black.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.25f), Color.Transparent)
+                                listOf(Color.Black.copy(alpha = 0.82f), Color.Black.copy(alpha = 0.25f), Color.Transparent)
                             )
                         )
                 )
@@ -284,7 +338,7 @@ private fun HeroCarousel(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f))
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))
                             )
                         )
                 )
@@ -300,12 +354,14 @@ private fun HeroCarousel(
                         bg = AppColors.Primary.copy(alpha = 0.9f),
                         fg = Color.White
                     )
-                    video.parsedEpisode?.let { ep ->
-                        MetaBadge(
-                            text = "EP $ep",
-                            bg = Color.Black.copy(alpha = 0.7f),
-                            fg = AppColors.GoldSoft
-                        )
+                    if (showEpisodeBadges) {
+                        video.parsedEpisode?.let { ep ->
+                            MetaBadge(
+                                text = "EP $ep",
+                                bg = Color.Black.copy(alpha = 0.72f),
+                                fg = AppColors.GoldSoft
+                            )
+                        }
                     }
                 }
 
@@ -321,7 +377,7 @@ private fun HeroCarousel(
                         Text(
                             text = video.channelName,
                             color = AppColors.PrimaryLight,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false
@@ -336,9 +392,9 @@ private fun HeroCarousel(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${video.formattedSize} · HD",
+                            text = if (showFileSize) "${video.formattedSize} · HD" else "HD Stream",
                             color = AppColors.TextSecondary,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -357,7 +413,7 @@ private fun HeroCarousel(
                         Text(
                             "WATCH NOW",
                             color = Color.White,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             softWrap = false

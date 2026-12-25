@@ -53,12 +53,19 @@ jobs:
           path: dist/MovieFlix-debug.apk
           retention-days: 30
 
+      - name: Read app version
+        id: ver
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Detected version: $VERSION"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         with:
           tag_name: latest
-          name: MovieFlix Latest Build
-          body: "Automated Jetpack Compose APK build connected to Cloudflare + Backblaze B2 backend."
+          name: "MovieFlix v${{ steps.ver.outputs.version }}"
+          body: "MovieFlix v${{ steps.ver.outputs.version }} — Download the latest APK for improved playback, 18+ settings, fast Downloads/zx saving, and cinema UI."
           files: dist/MovieFlix-debug.apk
           make_latest: "true"
